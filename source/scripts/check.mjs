@@ -1,0 +1,702 @@
+/**
+ * scripts/check.mjs
+ * Automated integrity tests for biarticular biomechanics, clinical data & references,
+ * synchronized 2D SVGs, and headless Three.js 3D anatomical geometry & kinematics.
+ */
+import assert from 'node:assert/strict';
+import * as THREE from 'three';
+import {
+  DEG2RAD,
+  JOINT_LIMITS,
+  MOVEMENT_CYCLES,
+  NEUTRAL_POSE,
+  REHAB_EXERCISE_CYCLES,
+  computeKneeMomentArmCm,
+  evaluateMovementAt,
+  evaluateRehabExerciseAt,
+  solveBiomechanics,
+} from '../src/biomechanics.js';
+import {
+  ACL_RFT_MODULE,
+  ANATOMY_INFO,
+  BAMIC_MATRIX,
+  INJURY_PATTERNS,
+  MOVEMENT_DEMOS,
+  REFERENCES,
+  RTS_COMPARISON_BENCHMARKS,
+} from '../src/clinicalData.js';
+import {
+  ASPETAR_SIX_PHASES,
+  ASPETAR_STRENGTH_PROGRESSIONS,
+  ASPETAR_STRENGTH_STREAMS,
+  REHAB_EXERCISE_ORDER,
+  REHAB_EXERCISES,
+} from '../src/rehabData.js';
+import {
+  renderAxialCrossSectionSvg,
+  renderBiomechanicsCurveSvg,
+  renderRehabCurveSvg,
+  renderRtsComparisonSvg,
+  renderRtsTimelineSvg,
+} from '../src/crossSectionSvg.js';
+import {
+  buildFemur,
+  buildPatella,
+  buildPelvis,
+  buildRectusFemorisSystem,
+  buildTibiaAndFibula,
+  buildWholeBodyPostureLayer,
+  createMaterials,
+  solvePatellarTrochlearPose,
+  updateRectusFemorisSystem,
+} from '../src/geometry.js';
+
+console.log('Running Rectus Femoris 3D Lab integrity checks...\n');
+
+// 1. Biomechanics monotonicity & clinical directionality
+const neutral = solveBiomechanics(NEUTRAL_POSE);
+const elyStretch = solveBiomechanics({ hipFlexDeg: -20, kneeFlexDeg: 135, pelvicTiltDeg: -8, activationContext: 'kick' });
+const activeInsuff = solveBiomechanics({ hipFlexDeg: 105, kneeFlexDeg: 0, pelvicTiltDeg: 10, activationContext: 'passive' });
+const antTilt = solveBiomechanics({ hipFlexDeg: 0, kneeFlexDeg: 30, pelvicTiltDeg: 15 });
+const postTilt = solveBiomechanics({ hipFlexDeg: 0, kneeFlexDeg: 30, pelvicTiltDeg: -12 });
+
+assert.ok(elyStretch.lengthTrend.mtuDeltaPct > neutral.lengthTrend.mtuDeltaPct + 12, 'Ely stretch must lengthen RF MTU > +12%');
+assert.ok(elyStretch.lengthTrend.fiberRegime.code === 'high-passive-stretch', 'Ely stretch must classify as high-passive-stretch');
+assert.ok(activeInsuff.lengthTrend.mtuDeltaPct < neutral.lengthTrend.mtuDeltaPct - 12, 'Active insufficiency must shorten RF MTU < -12%');
+assert.ok(activeInsuff.lengthTrend.fiberRegime.code === 'active-insufficiency', 'Active insufficiency must flag regime');
+assert.ok(activeInsuff.synergists.iliopsoas.demand > neutral.synergists.iliopsoas.demand + 30, 'Iliopsoas demand must rise sharply in high hip flexion');
+assert.ok(antTilt.lengthTrend.mtuDeltaPct < postTilt.lengthTrend.mtuDeltaPct - 2.5, 'Anterior pelvic tilt must shorten RF compared to posterior tilt');
+assert.ok(antTilt.lengthTrend.mtuDeltaMm < postTilt.lengthTrend.mtuDeltaMm - 12, 'Anterior pelvic tilt must shorten RF >= 12 mm vs posterior tilt');
+
+// Knee extension moment arm peaks in mid-flexion (20-45 deg) vs deep flexion (130 deg)
+const maMidKnee = computeKneeMomentArmCm(30);
+const maDeepKnee = computeKneeMomentArmCm(130);
+assert.ok(maMidKnee > maDeepKnee + 0.8, `Knee moment arm should peak near 30 deg (${maMidKnee}) vs 130 deg (${maDeepKnee})`);
+
+// Movement energy-transfer & Lombard's paradox verification
+const squatAscent = evaluateMovementAt('squat', 0.72);
+assert.ok(squatAscent.energyTransfer.lombardParadoxActive, 'Squat ascent should trigger Lombard paradox');
+assert.ok(Math.abs(squatAscent.lengthTrend.mtuDeltaPct) < 8, 'Squat ascent should keep RF near quasi-isometric');
+
+const jumpPushOff = evaluateMovementAt('jump', 0.34);
+assert.equal(jumpPushOff.energyTransfer.direction, 'hip-to-knee', 'Jump push-off must show Hip -> Knee energy transfer');
+
+const jumpLanding = evaluateMovementAt('jump', 0.72);
+assert.equal(jumpLanding.energyTransfer.direction, 'knee-to-hip', 'Jump landing must show Knee -> Hip absorption');
+
+const kickCocking = evaluateMovementAt('kicking', 0.38);
+assert.ok(kickCocking.lengthTrend.mtuDeltaPct > 14, 'Kicking max cocking must show high stretch');
+
+// Verify all 5 movement cycles produce finite outputs across dense sweep
+for (const movId of Object.keys(MOVEMENT_CYCLES)) {
+  for (let i = 0; i <= 40; i++) {
+    const ev = evaluateMovementAt(movId, i / 40);
+    assert.ok(Number.isFinite(ev.lengthTrend.mtuDeltaPct), `NaN MTU in ${movId}`);
+    assert.ok(Number.isFinite(ev.momentArms.hipFlexMomentArmCm), `NaN hip MA in ${movId}`);
+    assert.ok(Number.isFinite(ev.momentArms.kneeExtMomentArmCm), `NaN knee MA in ${movId}`);
+  }
+}
+console.log('✓ Biomechanics solver & all 5 movement cycles verified (monotonicity, Lombard paradox, Hip<->Knee transfer)');
+
+// 2. Clinical database & verified references checks
+const refKeys = Object.keys(REFERENCES);
+assert.ok(refKeys.length >= 39, `Expected >= 39 verified references, got ${refKeys.length}`);
+assert.ok(
+  REFERENCES.haskel2021 &&
+    REFERENCES.ciriello2012 &&
+    REFERENCES.wallace2026 &&
+    REFERENCES.alonsoFernandez2019 &&
+    REFERENCES.larsen2025 &&
+    REFERENCES.mitsuya2023 &&
+    REFERENCES.maeo2018 &&
+    REFERENCES.kumazaki2022 &&
+    REFERENCES.workman2008,
+  'Missing Haskel 2021, Ciriello 2012, or Wallace 2026 Aspetar pathway references'
+);
+for (const r of Object.values(REFERENCES)) {
+  assert.ok(r.doi && r.doi.includes('10.'), `Invalid DOI on ${r.id}`);
+  assert.ok(Number.isInteger(r.year) && r.year >= 1989, `Invalid year on ${r.id}`);
+}
+
+const requiredAnatomyIds = [
+  'pelvis', 'aiis', 'acetabularRim', 'femur', 'patella', 'tibia',
+  'directHead', 'reflectedHead', 'proximalAnteriorAponeurosis', 'centralTendon',
+  'outerUnipennate', 'innerBipennate', 'posteriorUAponeurosis', 'distalRFTendon',
+  'deepQuadLayers', 'suprapatellarPouch', 'patellarTendon', 'iliopsoas', 'vasti', 'hamstrings',
+];
+for (const aid of requiredAnatomyIds) {
+  assert.ok(ANATOMY_INFO[aid]?.titleZh && ANATOMY_INFO[aid]?.clinicalRelevance, `Missing ANATOMY_INFO entry: ${aid}`);
+  for (const rk of ANATOMY_INFO[aid].refs) {
+    assert.ok(REFERENCES[rk], `Broken ref ${rk} in ANATOMY_INFO.${aid}`);
+  }
+}
+
+assert.equal(INJURY_PATTERNS.length, 7, 'Must have exact 7 injury patterns');
+const injuryIdSet = new Set(INJURY_PATTERNS.map((p) => p.id));
+for (const inj of INJURY_PATTERNS) {
+  assert.ok(inj.mriFeatures.length >= 2 && inj.usFeatures.length >= 2, `Missing imaging on ${inj.id}`);
+  assert.ok(inj.diagnosis?.differentialZh && inj.treatment?.conservativeZh && inj.treatment?.surgicalZh, `Missing dx/tx on ${inj.id}`);
+  assert.ok(inj.rehabPhases.length === 4 && inj.rtpCriteria.length >= 3, `Missing rehab/RTP on ${inj.id}`);
+  for (const g of [1, 2, 3, 4]) {
+    const gSpec = inj.gradeSpecs?.[g];
+    assert.ok(gSpec?.bamicCode && gSpec?.imagingDetailZh, `Missing Grade ${g} spec on ${inj.id}`);
+    if (gSpec.applicable) {
+      const tl = gSpec.timeline;
+      assert.ok(tl && Number.isFinite(tl.maxWeeks) && tl.maxWeeks > 0, `Missing timeline on ${inj.id} G${g}`);
+      assert.ok(
+        Array.isArray(tl.rtpWindow) && tl.rtpWindow.length === 2 && tl.rtpWindow[0] > 0 && tl.rtpWindow[0] < tl.rtpWindow[1] && tl.rtpWindow[1] <= tl.maxWeeks,
+        `Invalid rtpWindow on ${inj.id} G${g}`
+      );
+      assert.ok(Array.isArray(tl.phases) && tl.phases.length === 4, `Expected 4 RTS phases on ${inj.id} G${g}`);
+      let prevEnd = 0;
+      for (const ph of tl.phases) {
+        assert.ok(
+          ph.stage && ph.principleZh && Number.isFinite(ph.startW) && Number.isFinite(ph.endW) && ph.startW >= 0 && ph.startW < ph.endW && ph.endW <= tl.maxWeeks,
+          `Invalid phase bounds on ${inj.id} G${g}`
+        );
+        assert.ok(ph.startW >= prevEnd, `Overlapping/non-sequential phases on ${inj.id} G${g}`);
+        prevEnd = ph.endW;
+      }
+      assert.ok(Array.isArray(tl.evidenceRefs) && tl.evidenceRefs.length >= 2, `Missing evidenceRefs on ${inj.id} G${g}`);
+      for (const rk of tl.evidenceRefs) {
+        assert.ok(REFERENCES[rk], `Broken timeline ref ${rk} on ${inj.id} G${g}`);
+      }
+    } else {
+      assert.ok(
+        gSpec.redirectTarget && injuryIdSet.has(gSpec.redirectTarget.injuryId) && [1, 2, 3, 4].includes(gSpec.redirectTarget.grade),
+        `Invalid redirectTarget on ${inj.id} G${g}`
+      );
+    }
+  }
+  for (const rk of inj.refs) {
+    assert.ok(REFERENCES[rk], `Broken ref ${rk} in injury ${inj.id}`);
+  }
+}
+
+assert.equal(RTS_COMPARISON_BENCHMARKS.length, 7, 'Must have 7 RTS comparison benchmark tracks');
+for (const row of RTS_COMPARISON_BENCHMARKS) {
+  assert.ok(injuryIdSet.has(row.injuryId), `Invalid benchmark injuryId ${row.injuryId}`);
+  assert.ok(Array.isArray(row.rangeWeeks) && row.rangeWeeks.length === 2 && row.rangeWeeks[0] > 0 && row.rangeWeeks[0] < row.rangeWeeks[1] && row.rangeWeeks[1] <= 32);
+}
+
+assert.equal(BAMIC_MATRIX.grades.length, 5, 'BAMIC must cover grades 0-4');
+assert.equal(BAMIC_MATRIX.suffixes.length, 3, 'BAMIC must cover suffixes a/b/c');
+assert.ok(BAMIC_MATRIX.distinctions.length >= 4, 'BAMIC vs anatomical distinctions required');
+
+assert.equal(MOVEMENT_DEMOS.length, 5, 'Must describe all 5 movements');
+for (const mov of MOVEMENT_DEMOS) {
+  const m = mov.injuryMechanism;
+  assert.ok(m && Array.isArray(m.dangerRange) && m.dangerRange.length === 2, `Missing injuryMechanism.dangerRange on ${mov.id}`);
+  assert.ok(m.peakPhase >= m.dangerRange[0] && m.peakPhase <= m.dangerRange[1], `Invalid peakPhase on ${mov.id}`);
+  assert.ok(Array.isArray(m.linkedInjuryIds) && m.linkedInjuryIds.every((id) => injuryIdSet.has(id)), `Broken linkedInjuryIds on ${mov.id}`);
+}
+assert.equal(ACL_RFT_MODULE.steps.length, 4, 'ACL RFT module must have 4 surgical steps');
+for (const rk of ACL_RFT_MODULE.refs) {
+  assert.ok(REFERENCES[rk], `Broken ref ${rk} in ACL_RFT_MODULE`);
+}
+
+// 2B. Rehab Lab (Aspetar Pathway × 6 3D Methods) checks
+assert.equal(ASPETAR_SIX_PHASES.length, 6, 'Aspetar pathway must have exact 6 phases');
+assert.equal(ASPETAR_STRENGTH_STREAMS.length, 5, 'Aspetar UI must cover 4 strength streams + explosive kicking');
+assert.equal(ASPETAR_STRENGTH_PROGRESSIONS.length, 4, 'Aspetar strength progressions must have exact 4 axes');
+for (const s of ASPETAR_STRENGTH_STREAMS) {
+  for (const rk of s.refs) assert.ok(REFERENCES[rk], `Broken ref ${rk} in Aspetar stream ${s.id}`);
+  for (const eid of s.exerciseIds) assert.ok(REHAB_EXERCISES[eid], `Missing exercise ${eid} in stream ${s.id}`);
+}
+
+assert.equal(REHAB_EXERCISE_ORDER.length, 6, 'Must deliver all 6 Rehab Lab 3D methods');
+for (const exId of REHAB_EXERCISE_ORDER) {
+  const ex = REHAB_EXERCISES[exId];
+  assert.ok(ex && ex.titleZh && ex.paperBasisZh && ex.demoBoundaryZh, `Incomplete metadata on ${exId}`);
+  assert.equal(ex.phases.length, 4, `Expected 4 sub-phases on ${exId}`);
+  for (const k of ['sets', 'reps', 'load', 'tempo', 'frequency']) {
+    assert.equal(ex.dosage[k], null, `Unverified dosage.${k} must remain null on ${exId}`);
+  }
+  assert.equal(ex.exerciseProgressionThreshold, null, `Unverified threshold must remain null on ${exId}`);
+  for (const rk of ex.refs) assert.ok(REFERENCES[rk], `Broken ref ${rk} in ${exId}`);
+  assert.ok(REHAB_EXERCISE_CYCLES[exId], `Missing kinematic cycle for ${exId}`);
+  for (let i = 0; i <= 40; i++) {
+    const ev = evaluateRehabExerciseAt(exId, i / 40);
+    assert.ok(Number.isFinite(ev.lengthTrend.mtuDeltaPct) && Number.isFinite(ev.poseExtra.bodyLeanDeg), `NaN in ${exId} phase ${i}`);
+  }
+}
+
+assert.equal(REHAB_EXERCISES.reverseNordic.isTeachingExample, true, 'Reverse Nordic must remain flagged as teaching example');
+assert.ok(REHAB_EXERCISES.reverseNordic.aspetarPhaseStatusZh.includes('教学示例'), 'Reverse Nordic status must clearly state teaching example');
+
+// Verify specific biomechanical truths across ALL 6 methods
+const legExt40 = evaluateRehabExerciseAt('reclinedLegExt', 0.52, { paramVal: 40 });
+const legExt85 = evaluateRehabExerciseAt('reclinedLegExt', 0.52, { paramVal: 85 });
+assert.ok(legExt40.lengthTrend.mtuDeltaPct > legExt85.lengthTrend.mtuDeltaPct + 5.0, '40° reclined leg ext must stay strictly longer than 85° seated');
+
+const splitStd = evaluateRehabExerciseAt('splitHipExtKneeExt', 0.55, { paramVal: 0 });
+const splitLean = evaluateRehabExerciseAt('splitHipExtKneeExt', 0.55, { paramVal: 28 });
+assert.ok(splitStd.lengthTrend.mtuDeltaPct > 10.0 && splitLean.lengthTrend.mtuDeltaPct < splitStd.lengthTrend.mtuDeltaPct - 3.0, 'Split hip-extended knee ext must stretch >10% and trunk lean must reduce it');
+
+const rnStart = evaluateRehabExerciseAt('reverseNordic', 0.0, { paramVal: 0 });
+const rnPeak = evaluateRehabExerciseAt('reverseNordic', 0.56, { paramVal: 0 });
+const rnComp = evaluateRehabExerciseAt('reverseNordic', 0.56, { paramVal: 28 });
+assert.ok(rnPeak.lengthTrend.mtuDeltaPct - rnStart.lengthTrend.mtuDeltaPct > 5.0, 'Reverse Nordic peak elongation must exceed start');
+assert.ok(rnComp.lengthTrend.mtuDeltaPct < rnPeak.lengthTrend.mtuDeltaPct - 3.0, 'Reverse Nordic hip comp must reduce elongation');
+
+const hfBent90 = evaluateRehabExerciseAt('standingBentKneeHipFlex', 0.54, { paramVal: 90 });
+const hfBent15 = evaluateRehabExerciseAt('standingBentKneeHipFlex', 0.54, { paramVal: 15 });
+assert.ok(hfBent90.lengthTrend.mtuDeltaPct > hfBent15.lengthTrend.mtuDeltaPct + 5.0, 'Bent-knee 90° hip flexion must keep RF strictly longer than 15° straight leg');
+
+const hfSlr0 = evaluateRehabExerciseAt('standingStraightLegHipFlex', 0.54, { paramVal: 0 });
+const hfSlrTilt = evaluateRehabExerciseAt('standingStraightLegHipFlex', 0.54, { paramVal: 15 });
+assert.ok(hfSlr0.lengthTrend.mtuDeltaPct < -8.0 && hfSlrTilt.lengthTrend.mtuDeltaPct < hfSlr0.lengthTrend.mtuDeltaPct - 1.5, 'Straight-leg hip flexion must enter shortened regime and anterior tilt shortens further');
+
+const kick100 = evaluateRehabExerciseAt('openChainKickSwing', 0.30, { paramVal: 100 });
+const kick55 = evaluateRehabExerciseAt('openChainKickSwing', 0.30, { paramVal: 55 });
+assert.ok(kick100.lengthTrend.mtuDeltaPct > 12.0 && kick55.lengthTrend.mtuDeltaPct < kick100.lengthTrend.mtuDeltaPct - 3.0, 'Kick wind-up must reach high stretch and 55% range reduces it');
+
+console.log(`✓ Clinical database verified (${refKeys.length} references, ${requiredAnatomyIds.length} anatomy items, 7 injury patterns × 4 grades, Aspetar 6 phases × 5 domains × 6 3D methods, ACL RFT module)`);
+
+// 3. Synchronized SVG checks
+for (const lvl of [0.12, 0.45, 0.72, 0.90]) {
+  for (const injId of [null, 'centralMtj', 'intratendinous', 'degloving', 'myofascial', 'distalTendon']) {
+    for (const g of [1, 2, 3, 4]) {
+      const svg = renderAxialCrossSectionSvg(lvl, injId, lvl > 0.8 && !injId, g);
+      assert.ok(svg.includes('<svg') && svg.includes('</svg>'), `Invalid axial SVG at ${lvl}/${injId}/G${g}`);
+    }
+  }
+}
+for (const mov of MOVEMENT_DEMOS) {
+  const cSvg = renderBiomechanicsCurveSvg(mov.id, 0.42, mov.injuryMechanism.dangerRange);
+  assert.ok(cSvg.includes('<svg') && cSvg.includes('<path') && cSvg.includes('高危致伤窗'), `Invalid curve SVG for ${mov.id}`);
+}
+for (const inj of INJURY_PATTERNS) {
+  for (const g of [1, 2, 3, 4]) {
+    const markup = renderRtsTimelineSvg(inj, g);
+    if (inj.gradeSpecs[g].applicable) {
+      assert.ok(markup.includes('<svg') && markup.includes('</svg>') && markup.includes('RTS 窗'), `Invalid RTS timeline SVG for ${inj.id} G${g}`);
+    } else {
+      assert.ok(markup.includes('rts-redirect-box') && markup.includes('data-redirect-injury'), `Invalid redirect box for ${inj.id} G${g}`);
+    }
+  }
+}
+const compSvg = renderRtsComparisonSvg('centralMtj', 2);
+assert.ok(compSvg.includes('<svg') && compSvg.includes('</svg>') && compSvg.includes('肌筋膜'), 'Invalid RTS comparison SVG');
+for (const exId of REHAB_EXERCISE_ORDER) {
+  const ex = REHAB_EXERCISES[exId];
+  const rStd = renderRehabCurveSvg(exId, ex.peakProgress, ex.contrastControl.defaultVal, { band: ex.curveBand, shortZh: ex.shortZh });
+  const rAlt = renderRehabCurveSvg(exId, ex.peakProgress, ex.contrastControl.presetBVal, { band: ex.curveBand, shortZh: ex.shortZh });
+  assert.ok(rStd.includes('<svg') && rStd.includes(ex.curveBand.labelZh), `Invalid default rehab SVG for ${exId}`);
+  assert.ok(rAlt.includes('<svg') && rAlt.includes('标准伸髋MTU对照'), `Invalid contrasted rehab SVG for ${exId}`);
+}
+console.log('✓ Axial cross-section (4 grades), danger-window curve, RTS timeline & all 6 Rehab Lab SVGs verified');
+
+// 4. Headless Three.js 3D Geometry & Extreme Kinematics Verification
+const mats = createMaterials();
+const scene = new THREE.Scene();
+const pelvisBuilt = buildPelvis(mats);
+const femurBuilt = buildFemur(mats);
+const patellaBuilt = buildPatella(mats);
+const tibiaBuilt = buildTibiaAndFibula(mats);
+
+const pelvisGroup = pelvisBuilt.group;
+const femurGroup = femurBuilt.group;
+const patellaGroup = patellaBuilt.group;
+const tibiaGroup = tibiaBuilt.group;
+
+scene.add(pelvisGroup);
+scene.add(femurGroup);
+femurGroup.add(patellaGroup);
+tibiaGroup.position.copy(femurBuilt.anchors.kneeCenter);
+femurGroup.add(tibiaGroup);
+
+const mkProbe = (p, x, y, z) => { const o = new THREE.Object3D(); o.position.set(x, y, z); p.add(o); return o; };
+const pNodes = {
+  aiis: mkProbe(pelvisGroup, 0.06, 0.42, 0.51),
+  acetabBack: mkProbe(pelvisGroup, -0.18, 0.25, -0.16),
+  acetabMid: mkProbe(pelvisGroup, -0.20, 0.30, 0.06),
+  acetabAnt: mkProbe(pelvisGroup, -0.08, 0.24, 0.24),
+  ilio: mkProbe(pelvisGroup, 0.42, 0.92, -0.02),
+  ischial: mkProbe(pelvisGroup, 0.45, -0.62, -0.24),
+};
+const fNodes = {
+  proxAnt: mkProbe(femurGroup, -0.03, -0.95, 0.24),
+  midAnt: mkProbe(femurGroup, -0.08, -2.35, 0.26),
+  distAnt: mkProbe(femurGroup, -0.11, -3.45, 0.21),
+  latTop: mkProbe(femurGroup, -0.48, -0.85, 0.0),
+  latMid: mkProbe(femurGroup, -0.48, -2.35, 0.05),
+  medTop: mkProbe(femurGroup, 0.14, -1.05, 0.05),
+  medMid: mkProbe(femurGroup, 0.14, -2.45, 0.06),
+  pouch: mkProbe(femurGroup, -0.12, -3.62, 0.24),
+  pulley: mkProbe(femurGroup, -0.12, -3.76, 0.36),
+  lt: mkProbe(femurGroup, -0.22, -0.58, -0.14),
+};
+const patProbes = {
+  sup: mkProbe(patellaGroup, 0, 0.21, 0.01),
+  ant: mkProbe(patellaGroup, 0, 0.02, 0.12),
+  apex: mkProbe(patellaGroup, 0, -0.26, 0.01),
+};
+const tibProbes = {
+  tub: mkProbe(tibiaGroup, 0.01, -0.55, 0.29),
+  pes: mkProbe(tibiaGroup, 0.21, -0.58, 0.06),
+};
+
+const rfSys = buildRectusFemorisSystem(mats);
+scene.add(rfSys.root);
+
+const ringCentroid = (posAttr, radSegs, ringOffset = 0) => {
+  const c = new THREE.Vector3();
+  const base = ringOffset * radSegs;
+  for (let j = 0; j < radSegs; j++) {
+    c.x += posAttr.getX(base + j);
+    c.y += posAttr.getY(base + j);
+    c.z += posAttr.getZ(base + j);
+  }
+  return c.divideScalar(radSegs);
+};
+
+const extremeTestPoses = [
+  { hip: 0, knee: 5, tilt: 0, injury: null, grade: 2, acl: false, aclProg: 0 },
+  { hip: -25, knee: 140, tilt: -15, injury: 'degloving', grade: 4, acl: false, aclProg: 0 },
+  { hip: 120, knee: 0, tilt: 20, injury: 'intratendinous', grade: 3, acl: false, aclProg: 0 },
+  { hip: 15, knee: 80, tilt: 0, injury: null, grade: 2, acl: true, aclProg: 0.38 },
+  { hip: 15, knee: 80, tilt: 0, injury: null, grade: 2, acl: true, aclProg: 0.72 },
+  { hip: -18, knee: 112, tilt: -4, injury: 'proximalDirect', grade: 4, acl: false, aclProg: 0 },
+  { hip: 10, knee: 35, tilt: 0, injury: 'distalTendon', grade: 1, acl: false, aclProg: 0 },
+];
+
+for (const tc of extremeTestPoses) {
+  const bio = solveBiomechanics({ hipFlexDeg: tc.hip, kneeFlexDeg: tc.knee, pelvicTiltDeg: tc.tilt });
+  pelvisGroup.rotation.x = bio.pose.pelvicTiltDeg * DEG2RAD;
+  femurGroup.rotation.x = -bio.pose.hipFlexDeg * DEG2RAD;
+  tibiaGroup.rotation.x = bio.pose.kneeFlexDeg * DEG2RAD;
+  const patPose = solvePatellarTrochlearPose(bio.pose.kneeFlexDeg);
+  patellaGroup.position.copy(patPose.pos);
+  patellaGroup.rotation.x = patPose.rotX;
+  scene.updateMatrixWorld(true);
+
+  const wp = (o) => o.getWorldPosition(new THREE.Vector3());
+  const femurQuat = femurGroup.getWorldQuaternion(new THREE.Quaternion());
+  const worldAnchors = {
+    aiisWorld: wp(pNodes.aiis),
+    acetabBackWorld: wp(pNodes.acetabBack),
+    acetabMidWorld: wp(pNodes.acetabMid),
+    acetabAntWorld: wp(pNodes.acetabAnt),
+    iliopsoasOrigWorld: wp(pNodes.ilio),
+    ischialWorld: wp(pNodes.ischial),
+    patellaSupWorld: wp(patProbes.sup),
+    patellaAntWorld: wp(patProbes.ant),
+    patellaApexWorld: wp(patProbes.apex),
+    tibialTuberosityWorld: wp(tibProbes.tub),
+    pesAnserinusWorld: wp(tibProbes.pes),
+    trochleaPulleyWorld: wp(fNodes.pulley),
+    femurProximalAntWorld: wp(fNodes.proxAnt),
+    femurMidAntWorld: wp(fNodes.midAnt),
+    femurDistalAntWorld: wp(fNodes.distAnt),
+    femurLateralWorld: { top: wp(fNodes.latTop), mid: wp(fNodes.latMid) },
+    femurMedialWorld: { top: wp(fNodes.medTop), mid: wp(fNodes.medMid) },
+    lesserTrochWorld: wp(fNodes.lt),
+    pouchPosWorld: wp(fNodes.pouch),
+    pouchQuatWorld: femurQuat,
+    thighMedialAxisWorld: new THREE.Vector3(1, 0, 0).applyQuaternion(femurQuat),
+    thighAnteriorAxisWorld: new THREE.Vector3(0, 0, 1).applyQuaternion(femurQuat),
+  };
+
+  updateRectusFemorisSystem(rfSys, worldAnchors, {
+    mtuDeltaPct: bio.lengthTrend.mtuDeltaPct,
+    kneeFlexDeg: bio.pose.kneeFlexDeg,
+    activeInjuryId: tc.injury,
+    injuryGrade: tc.grade,
+    aclActive: tc.acl,
+    aclProgress: tc.aclProg,
+    aclLayerSpread: 0.45,
+    axialLevel: 0.45,
+    energyDirection: bio.energyTransfer.direction,
+    energyIntensity: bio.energyTransfer.intensity,
+    movementDangerIntensity: 0.8,
+    movementVulnerableZone: 'intratendinous',
+    animTimeSec: 1.2,
+    synergistDemands: { iliopsoas: 60, vasti: 60, hamstrings: 50 },
+  });
+
+  // Assert finite vertices & rich geometry
+  let meshCount = 0;
+  let vertexCount = 0;
+  scene.traverse((obj) => {
+    if (obj.isMesh && obj.geometry) {
+      meshCount++;
+      const pos = obj.geometry.attributes.position;
+      assert.ok(pos && pos.count > 0, 'Mesh must have non-zero vertices');
+      vertexCount += pos.count;
+      for (let i = 0; i < pos.array.length; i++) {
+        assert.ok(Number.isFinite(pos.array[i]), `Non-finite vertex at pose ${JSON.stringify(tc)}`);
+      }
+    }
+  });
+  assert.ok(meshCount >= 28 && vertexCount > 6000, 'Expected rich procedural 3D scene meshes');
+
+  // Check directHead centerline start vs AIIS anchor continuity
+  const dhCenter = ringCentroid(rfSys.layers.directHead.geometry.attributes.position, 10);
+  assert.ok(dhCenter.distanceTo(worldAnchors.aiisWorld) < 0.03, `Direct head detached from AIIS at ${JSON.stringify(tc)}`);
+
+  // Check patellarTendon centerline start vs Patella apex
+  const ptCenter = ringCentroid(rfSys.layers.patellarTendon.geometry.attributes.position, 10);
+  assert.ok(ptCenter.distanceTo(worldAnchors.patellaApexWorld) < 0.03, `Patellar tendon detached from patella apex at ${JSON.stringify(tc)}`);
+
+  // Verify neutral distal RF tendon straight alignment (< 15 deg from thigh axis) and trilaminar depth order
+  if (tc.hip === 0 && tc.knee === 5) {
+    const distStart = ringCentroid(rfSys.layers.distalRFTendon.geometry.attributes.position, 12, 0);
+    const distEnd = ringCentroid(rfSys.layers.distalRFTendon.geometry.attributes.position, 12, 18);
+    assert.ok(distEnd.distanceTo(worldAnchors.patellaSupWorld) < 0.04, 'Distal RF tendon must terminate directly at superior patella pole');
+    const dir = distEnd.clone().sub(distStart).normalize();
+    const thighDown = new THREE.Vector3(0, -1, 0);
+    const angleDeg = Math.acos(Math.max(-1, Math.min(1, dir.dot(thighDown)))) * (180 / Math.PI);
+    assert.ok(angleDeg < 15, `Distal RF tendon slanted too far forward/away (${angleDeg.toFixed(1)} deg)`);
+
+    // Trilaminar Anterior -> Posterior Z depth ordering
+    const zRFT = ringCentroid(rfSys.layers.distalRFTendon.geometry.attributes.position, 12, 9).z;
+    const zInterm = ringCentroid(rfSys.layers.intermediateLam.geometry.attributes.position, 12, 9).z;
+    const zDeepVI = ringCentroid(rfSys.layers.deepVILam.geometry.attributes.position, 12, 8).z;
+    const zPouch = rfSys.layers.suprapatellarPouch.position.z;
+    assert.ok(
+      zRFT > zInterm && zInterm > zDeepVI && zDeepVI > zPouch,
+      `Trilaminar depth order violated: RFT=${zRFT.toFixed(3)} > Interm=${zInterm.toFixed(3)} > DeepVI=${zDeepVI.toFixed(3)} > Pouch=${zPouch.toFixed(3)}`
+    );
+  }
+
+  // Verify ACL stripper stays strictly anterior to deep VI lamina & suprapatellar pouch along thighAnteriorAxisWorld
+  if (tc.acl) {
+    const ant = worldAnchors.thighAnteriorAxisWorld;
+    const projStripper = rfSys.layers.aclStripperTool.position.dot(ant);
+    const projDeep = ringCentroid(rfSys.layers.deepVILam.geometry.attributes.position, 12, 8).dot(ant);
+    const projPouch = rfSys.layers.suprapatellarPouch.position.dot(ant);
+    assert.ok(
+      projStripper > projDeep && projDeep > projPouch,
+      `ACL stripper anterior clearance violated: stripper=${projStripper.toFixed(3)} > deepVI=${projDeep.toFixed(3)} > pouch=${projPouch.toFixed(3)}`
+    );
+  }
+}
+
+console.log(`✓ Headless Three.js 3D anatomical rig verified across ${extremeTestPoses.length} poses (straight distal tendon, trilaminar A-P depth order, 4-grade lesions, ACL stripper plane, 0 NaNs)`);
+
+// 4b. Physiological Muscle-vs-Tendon Excursion & Volume Conservation Verification
+function measureTubeCenterlineLen(mesh, uSegs, radSegs) {
+  const posAttr = mesh.geometry.attributes.position;
+  let total = 0;
+  let prev = null;
+  for (let i = 0; i <= uSegs; i++) {
+    const c = ringCentroid(posAttr, radSegs, i);
+    if (prev) total += c.distanceTo(prev);
+    prev = c;
+  }
+  return total;
+}
+
+function measureRingRadius(mesh, radSegs, ringIdx) {
+  const posAttr = mesh.geometry.attributes.position;
+  const c = ringCentroid(posAttr, radSegs, ringIdx);
+  const base = ringIdx * radSegs;
+  let sum = 0;
+  for (let j = 0; j < radSegs; j++) {
+    sum += c.distanceTo(new THREE.Vector3(posAttr.getX(base + j), posAttr.getY(base + j), posAttr.getZ(base + j)));
+  }
+  return sum / radSegs;
+}
+
+const excursionMetrics = {};
+const excursionPoses = [
+  { key: 'Seat85_Short', hip: 85, knee: 5, tilt: 0 },
+  { key: 'Neutral', hip: 0, knee: 5, tilt: 0 },
+  { key: 'Recl40_Ext', hip: 40, knee: 5, tilt: 0 },
+  { key: 'Recl40_Flex', hip: 40, knee: 90, tilt: 0 },
+  { key: 'RevNordic_Start', hip: 0, knee: 90, tilt: 0 },
+  { key: 'RevNordic_Peak', hip: -6, knee: 132, tilt: -4 },
+];
+
+for (const ep of excursionPoses) {
+  const bio = solveBiomechanics({ hipFlexDeg: ep.hip, kneeFlexDeg: ep.knee, pelvicTiltDeg: ep.tilt });
+  pelvisGroup.rotation.x = bio.pose.pelvicTiltDeg * DEG2RAD;
+  femurGroup.rotation.x = -bio.pose.hipFlexDeg * DEG2RAD;
+  tibiaGroup.rotation.x = bio.pose.kneeFlexDeg * DEG2RAD;
+  const patPose = solvePatellarTrochlearPose(bio.pose.kneeFlexDeg);
+  patellaGroup.position.copy(patPose.pos);
+  patellaGroup.rotation.x = patPose.rotX;
+  scene.updateMatrixWorld(true);
+
+  const wp = (o) => o.getWorldPosition(new THREE.Vector3());
+  const femurQuat = femurGroup.getWorldQuaternion(new THREE.Quaternion());
+  updateRectusFemorisSystem(
+    rfSys,
+    {
+      aiisWorld: wp(pNodes.aiis),
+      acetabBackWorld: wp(pNodes.acetabBack),
+      acetabMidWorld: wp(pNodes.acetabMid),
+      acetabAntWorld: wp(pNodes.acetabAnt),
+      iliopsoasOrigWorld: wp(pNodes.ilio),
+      ischialWorld: wp(pNodes.ischial),
+      patellaSupWorld: wp(patProbes.sup),
+      patellaAntWorld: wp(patProbes.ant),
+      patellaApexWorld: wp(patProbes.apex),
+      tibialTuberosityWorld: wp(tibProbes.tub),
+      pesAnserinusWorld: wp(tibProbes.pes),
+      trochleaPulleyWorld: wp(fNodes.pulley),
+      femurProximalAntWorld: wp(fNodes.proxAnt),
+      femurMidAntWorld: wp(fNodes.midAnt),
+      femurDistalAntWorld: wp(fNodes.distAnt),
+      femurLateralWorld: { top: wp(fNodes.latTop), mid: wp(fNodes.latMid) },
+      femurMedialWorld: { top: wp(fNodes.medTop), mid: wp(fNodes.medMid) },
+      lesserTrochWorld: wp(fNodes.lt),
+      pouchPosWorld: wp(fNodes.pouch),
+      pouchQuatWorld: femurQuat,
+      thighMedialAxisWorld: new THREE.Vector3(1, 0, 0).applyQuaternion(femurQuat),
+      thighAnteriorAxisWorld: new THREE.Vector3(0, 0, 1).applyQuaternion(femurQuat),
+    },
+    {
+      mtuDeltaPct: bio.lengthTrend.mtuDeltaPct,
+      kneeFlexDeg: bio.pose.kneeFlexDeg,
+      activeInjuryId: null,
+      aclActive: false,
+      animTimeSec: 0,
+    }
+  );
+
+  excursionMetrics[ep.key] = {
+    direct: measureTubeCenterlineLen(rfSys.layers.directHead, 14, 10),
+    belly: measureTubeCenterlineLen(rfSys.layers.outerBelly, 34, 20),
+    distal: measureTubeCenterlineLen(rfSys.layers.distalRFTendon, 18, 12),
+    ct: measureTubeCenterlineLen(rfSys.layers.centralTendon, 28, 14),
+    patellar: measureTubeCenterlineLen(rfSys.layers.patellarTendon, 12, 10),
+    midRadius: measureRingRadius(rfSys.layers.outerBelly, 20, 17),
+  };
+}
+
+const spanRatio = (arr, ref) => (Math.max(...arr) - Math.min(...arr)) / ref;
+const allM = Object.values(excursionMetrics);
+const neuM = excursionMetrics.Neutral;
+
+const directVar = spanRatio(allM.map((m) => m.direct), neuM.direct);
+const distalVar = spanRatio(allM.map((m) => m.distal), neuM.distal);
+const patellarVar = spanRatio(allM.map((m) => m.patellar), neuM.patellar);
+const ctVar = spanRatio(allM.map((m) => m.ct), neuM.ct);
+
+assert.ok(directVar <= 0.08, `Direct head length varied too much: ${(directVar * 100).toFixed(1)}%`);
+assert.ok(distalVar <= 0.08, `Distal RF tendon length varied too much: ${(distalVar * 100).toFixed(1)}%`);
+assert.ok(patellarVar <= 0.03, `Patellar tendon length varied too much: ${(patellarVar * 100).toFixed(1)}%`);
+assert.ok(ctVar <= 0.10, `Central tendon length varied too much: ${(ctVar * 100).toFixed(1)}%`);
+
+const totalLenOf = (m) => m.direct * 0.35 + m.belly + m.distal * 0.15;
+const assertBellyAbsorbs = (aKey, bKey, label) => {
+  const a = excursionMetrics[aKey];
+  const b = excursionMetrics[bKey];
+  const dBelly = Math.abs(b.belly - a.belly);
+  const dTotal = Math.abs(totalLenOf(b) - totalLenOf(a));
+  const share = dBelly / Math.max(1e-4, dTotal);
+  assert.ok(share >= 0.85, `${label}: belly absorbed only ${(share * 100).toFixed(1)}% (< 85%)`);
+};
+assertBellyAbsorbs('Seat85_Short', 'RevNordic_Peak', 'Seat85 -> RevNordic_Peak');
+assertBellyAbsorbs('RevNordic_Start', 'RevNordic_Peak', 'Reverse Nordic');
+assertBellyAbsorbs('Recl40_Ext', 'Recl40_Flex', 'Reclined Leg Extension');
+
+const bulgeRatio = excursionMetrics.Seat85_Short.midRadius / excursionMetrics.RevNordic_Peak.midRadius;
+assert.ok(bulgeRatio >= 1.25, `Volume-conserving belly bulge ratio too small (${bulgeRatio.toFixed(2)}x)`);
+console.log(
+  `✓ Muscle-vs-tendon excursion verified: belly spans ${excursionMetrics.Seat85_Short.belly.toFixed(2)}→${excursionMetrics.RevNordic_Peak.belly.toFixed(2)} (${bulgeRatio.toFixed(2)}x radius bulge), ` +
+    `while directHead (${(directVar * 100).toFixed(1)}%), distalTendon (${(distalVar * 100).toFixed(1)}%), centralTendon (${(ctVar * 100).toFixed(1)}%) & patellarTendon (${(patellarVar * 100).toFixed(1)}%) remain near-constant`
+);
+
+// 5. Simplified Whole-Body Posture Layer & Reverse Nordic Knee-Pinning Geometry Verification
+const limbPoseRoot = new THREE.Group();
+const rootScene = new THREE.Scene();
+rootScene.add(limbPoseRoot);
+const p2 = buildPelvis(mats);
+const f2 = buildFemur(mats);
+const pat2 = buildPatella(mats);
+const t2 = buildTibiaAndFibula(mats);
+t2.group.position.copy(f2.anchors.kneeCenter);
+f2.group.add(pat2.group);
+f2.group.add(t2.group);
+limbPoseRoot.add(p2.group);
+limbPoseRoot.add(f2.group);
+
+const postureLayer = buildWholeBodyPostureLayer(mats);
+p2.group.add(postureLayer.upperBodyGroup);
+limbPoseRoot.add(postureLayer.leftHipGroup);
+t2.group.add(postureLayer.rightFootGroup);
+t2.group.add(postureLayer.shinRollerMesh);
+rootScene.add(postureLayer.matGroup);
+rootScene.add(postureLayer.standingFloorGroup);
+rootScene.add(postureLayer.benchGroup);
+rootScene.add(postureLayer.bandMesh);
+rootScene.add(postureLayer.bandAnchorMarker);
+
+[
+  postureLayer.upperBodyGroup,
+  postureLayer.leftHipGroup,
+  postureLayer.rightFootGroup,
+  postureLayer.shinRollerMesh,
+  postureLayer.matGroup,
+  postureLayer.standingFloorGroup,
+  postureLayer.benchGroup,
+  postureLayer.bandMesh,
+  postureLayer.bandAnchorMarker,
+].forEach((grp) => {
+  grp.traverse((obj) => {
+    assert.equal(obj.userData?.anatomyId, undefined, 'Posture silhouette/prop meshes must NOT set userData.anatomyId');
+    if (obj.isMesh && obj.geometry) {
+      const posAttr = obj.geometry.attributes.position;
+      for (let i = 0; i < posAttr.array.length; i++) {
+        assert.ok(Number.isFinite(posAttr.array[i]), 'Posture silhouette/prop mesh contains non-finite coordinate');
+      }
+    }
+  });
+});
+
+// Verify standing foot-to-floor pinning across standing/split/kick exercises
+for (const standingId of ['splitHipExtKneeExt', 'standingBentKneeHipFlex', 'standingStraightLegHipFlex', 'openChainKickSwing']) {
+  for (const prog of [0.0, 0.30, 0.55, 0.85]) {
+    const rev = evaluateRehabExerciseAt(standingId, prog);
+    limbPoseRoot.rotation.x = (rev.poseExtra.bodyLeanDeg || 0) * DEG2RAD;
+    limbPoseRoot.position.set(0, 0, 0);
+    p2.group.rotation.x = rev.pose.pelvicTiltDeg * DEG2RAD;
+    f2.group.rotation.x = -rev.pose.hipFlexDeg * DEG2RAD;
+    t2.group.rotation.x = rev.pose.kneeFlexDeg * DEG2RAD;
+    const lHip = rev.poseExtra.leftHipFlexDeg ?? rev.pose.hipFlexDeg;
+    const lKnee = rev.poseExtra.leftKneeFlexDeg ?? rev.pose.kneeFlexDeg;
+    postureLayer.leftHipGroup.rotation.x = -lHip * DEG2RAD;
+    postureLayer.leftShinGroup.rotation.x = lKnee * DEG2RAD;
+    const shinPitch = (rev.poseExtra.bodyLeanDeg || 0) - lHip + lKnee;
+    postureLayer.leftFootPivot.rotation.x = -shinPitch * DEG2RAD;
+    limbPoseRoot.updateMatrixWorld(true);
+    const soleBefore = postureLayer.leftFootSoleProbe.getWorldPosition(new THREE.Vector3());
+    limbPoseRoot.position.y += (-8.0) - soleBefore.y;
+    rootScene.updateMatrixWorld(true);
+    const solePinned = postureLayer.leftFootSoleProbe.getWorldPosition(new THREE.Vector3());
+    assert.ok(Math.abs(solePinned.y - (-8.0)) < 1e-4, `Standing foot sole drifted (${solePinned.y}) on ${standingId} p=${prog}`);
+  }
+}
+
+for (const prog of [0.0, 0.25, 0.56, 0.85]) {
+  for (const compDeg of [0, 28]) {
+    const rev = evaluateRehabExerciseAt('reverseNordic', prog, { hipCompensationDeg: compDeg });
+    limbPoseRoot.rotation.x = rev.poseExtra.bodyLeanDeg * DEG2RAD;
+    limbPoseRoot.position.set(0, 0, 0);
+    p2.group.rotation.x = rev.pose.pelvicTiltDeg * DEG2RAD;
+    f2.group.rotation.x = -rev.pose.hipFlexDeg * DEG2RAD;
+    t2.group.rotation.x = rev.pose.kneeFlexDeg * DEG2RAD;
+    postureLayer.leftHipGroup.rotation.x = -rev.pose.hipFlexDeg * DEG2RAD;
+    postureLayer.leftShinGroup.rotation.x = rev.pose.kneeFlexDeg * DEG2RAD;
+    postureLayer.leftFootPivot.rotation.x = Math.PI / 2 - 0.16;
+
+    limbPoseRoot.updateMatrixWorld(true);
+    const kneePosBefore = t2.group.getWorldPosition(new THREE.Vector3());
+    limbPoseRoot.position.y += (-4.25) - kneePosBefore.y;
+    limbPoseRoot.position.z += 0.02 - kneePosBefore.z;
+    rootScene.updateMatrixWorld(true);
+
+    const kneePinned = t2.group.getWorldPosition(new THREE.Vector3());
+    assert.ok(Math.abs(kneePinned.y - (-4.25)) < 1e-4, `Pinned knee Y drifted (${kneePinned.y}) at p=${prog}, comp=${compDeg}`);
+    assert.ok(Math.abs(kneePinned.z - 0.02) < 1e-4, `Pinned knee Z drifted (${kneePinned.z}) at p=${prog}, comp=${compDeg}`);
+
+    // Confirm world tibia direction stays horizontal posterior (0, 0, -1) parallel to mat
+    const tibiaDownWorld = new THREE.Vector3(0, -1, 0).applyQuaternion(t2.group.getWorldQuaternion(new THREE.Quaternion()));
+    assert.ok(Math.abs(tibiaDownWorld.y) < 0.01 && tibiaDownWorld.z < -0.99, `Shin lifted off mat at p=${prog}, comp=${compDeg}: ${JSON.stringify(tibiaDownWorld)}`);
+  }
+}
+console.log('✓ Simplified Whole-Body Posture Layer, contextual props, standing floor-pinning & Reverse Nordic knee-pinning verified\n');
+console.log('ALL CHECKS PASSED SUCCESSFULLY.');
