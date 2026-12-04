@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <meta name="theme-color" content="#09101d" />
+    <meta
+      name="description"
+      content="股直肌 Rectus Femoris 3D Lab — 面向骨科运动医学医生与物理治疗师的三维双关节肌腱解剖、生物力学、损伤影像与 BAMIC 分型及 ACL 取腱交互实验室"
+    />
+    <title>股直肌 3D 解剖与运动医学实验室 · Rectus Femoris 3D Lab</title>
+  </head>
+  <body>
+    <div id="app" class="app-shell">
+      <!-- Top Header -->
+      <header class="topbar">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">RF</div>
+          <div class="brand-text">
+            <h1>股直肌 3D 解剖与运动医学实验室</h1>
+            <span class="brand-sub">Rectus Femoris 3D Lab · 双关节肌腱构筑 · 生物力学 · BAMIC · ACL RFT</span>
+          </div>
+        </div>
+
+        <nav class="mode-nav desktop-nav" id="desktop-mode-nav" role="tablist" aria-label="主功能模块">
+          <button class="mode-tab active" data-mode="anatomy" role="tab" aria-selected="true">解剖分层</button>
+          <button class="mode-tab" data-mode="biomech" role="tab" aria-selected="false">生物力学与动作</button>
+          <button class="mode-tab" data-mode="injury" role="tab" aria-selected="false">损伤与 BAMIC</button>
+          <button class="mode-tab" data-mode="rehab" role="tab" aria-selected="false">康复实验室</button>
+          <button class="mode-tab" data-mode="acl" role="tab" aria-selected="false">ACL 取腱示意</button>
+        </nav>
+
+        <div class="topbar-actions">
+          <button id="btn-toggle-sidebar" class="pill-btn" title="隐藏或展开右侧临床面板" aria-expanded="true" aria-controls="panel-right">收起边栏 ⇥</button>
+          <button id="btn-refs-modal" class="pill-btn" title="查看全部核实医学文献 (DOI/PMID)">文献库 <span class="badge-count" id="ref-count-badge">39</span></button>
+          <button id="btn-disclaimer-modal" class="pill-btn warn-pill" title="教学模型与临床科学边界声明">科学边界</button>
+          <button id="btn-theme" class="icon-pill" title="切换深浅色诊室背景" aria-label="切换深浅色背景">☀</button>
+        </div>
+      </header>
+
+      <!-- Mobile Navigation Strip -->
+      <nav class="mode-nav mobile-nav" id="mobile-mode-nav" role="tablist" aria-label="移动端模块切换">
+        <button class="mode-tab active" data-mode="anatomy" role="tab">解剖</button>
+        <button class="mode-tab" data-mode="biomech" role="tab">力学</button>
+        <button class="mode-tab" data-mode="injury" role="tab">损伤</button>
+        <button class="mode-tab" data-mode="rehab" role="tab">康复</button>
+        <button class="mode-tab" data-mode="acl" role="tab">ACL</button>
+      </nav>
+
+      <!-- Main Workspace -->
+      <main class="workspace">
+        <!-- 3D Viewport Stage -->
+        <section class="viewport-stage" id="viewport-stage" aria-label="三维交互视口">
+          <canvas id="scene-canvas"></canvas>
+          <button id="btn-focus-view" class="focus-view-btn" type="button" aria-pressed="false">专注观看</button>
+
+          <!-- Top-Left Visual Presets & Interaction Mode -->
+          <div class="hud-top-left">
+            <div class="chip-row" id="visual-preset-chips">
+              <button class="hud-chip" data-vpreset="fullAnatomy">全层实体</button>
+              <button class="hud-chip active" data-vpreset="xrayCentralTendon">透视中央腱</button>
+              <button class="hud-chip" data-vpreset="tendonSkeleton">纯腱骨架</button>
+              <button class="hud-chip" data-vpreset="muscleWithinMuscle">肌中肌纤维</button>
+            </div>
+            <div class="chip-row interaction-bar" style="margin-top:5px;">
+              <button class="hud-chip active" id="btn-mode-orbit" title="左键/单指旋转视角">🔄 旋转</button>
+              <button class="hud-chip" id="btn-mode-pan" title="左键/单指平移画布（或右键直接拖动平移）">✋ 平移</button>
+              <button class="hud-chip" id="btn-reset-view" title="复位当前视角中心">⌖ 居中</button>
+              <button class="hud-chip hidden warn-chip" id="btn-restore-hidden" title="恢复全部已隐藏结构">恢复显示 (0)</button>
+            </div>
+          </div>
+
+          <!-- Top-Right Camera Presets -->
+          <div class="hud-top-right">
+            <div class="chip-row" id="camera-chips">
+              <button class="hud-chip cam-chip active" data-cam="obliqueFront">前斜</button>
+              <button class="hud-chip cam-chip" data-cam="anterior">正面</button>
+              <button class="hud-chip cam-chip" data-cam="lateral">外侧</button>
+              <button class="hud-chip cam-chip" data-cam="medial">内侧</button>
+              <button class="hud-chip cam-chip" data-cam="proximalClose">近端</button>
+              <button class="hud-chip cam-chip" data-cam="distalHarvest">髌上</button>
+            </div>
+          </div>
+
+          <button id="btn-floating-sidebar-open" class="hud-chip floating-sidebar-btn hidden" title="恢复显示右侧临床面板">展开侧栏 ⇤</button>
+
+          <!-- Interaction Hint Banner -->
+          <div class="stage-hint" id="stage-hint">
+            <span class="hint-dot"></span>
+            <span id="stage-hint-text">旋转/平移视角 · 滚轮双指缩放 · 点击任意结构可隐藏或调整透明度（教学示意模型）</span>
+          </div>
+
+          <!-- Live Mini Telemetry HUD (Bottom-Left) -->
+          <div class="mini-telemetry" id="mini-telemetry"></div>
+
+          <!-- Playback Scrubber (Movement Demo Mode) -->
+          <div class="playback-bar hidden" id="playback-bar">
+            <button id="btn-play-pause" class="play-btn" aria-label="播放或暂停动作">⏸</button>
+            <input id="timeline-slider" type="range" min="0" max="1000" value="0" aria-label="动作周期进度" />
+            <button id="btn-speed" class="speed-btn" title="切换播放速度">0.4x</button>
+          </div>
+
+          <!-- Click-to-Inspect Anatomy Card -->
+          <div class="inspect-card hidden" id="inspect-card" role="dialog" aria-live="polite">
+            <div class="inspect-head">
+              <div>
+                <span class="inspect-cat" id="inspect-cat">解剖结构</span>
+                <h3 id="inspect-title">结构名称</h3>
+                <div class="inspect-en" id="inspect-en">Anatomical Term</div>
+              </div>
+              <button id="inspect-close" class="inspect-close" aria-label="关闭解剖提示">×</button>
+            </div>
+            <div class="inspect-controls" id="inspect-controls">
+              <div class="inspect-btn-row">
+                <button class="hud-chip" id="btn-inspect-toggle">隐藏此结构</button>
+                <button class="hud-chip" id="btn-inspect-isolate">单独聚焦</button>
+                <button class="hud-chip" id="btn-inspect-restore">恢复全部</button>
+              </div>
+              <div class="slider-row" style="margin-top:6px;margin-bottom:0;">
+                <div class="slider-label" style="font-size:11px;">
+                  <span>当前结构透明度</span>
+                  <span class="slider-val" id="val-inspect-opacity">100%</span>
+                </div>
+                <input id="sl-inspect-opacity" type="range" min="0" max="100" value="100" />
+              </div>
+            </div>
+            <div class="inspect-body" id="inspect-body"></div>
+          </div>
+        </section>
+
+        <!-- Right Panel (Desktop) / Expandable Bottom Sheet (Mobile) -->
+        <aside class="panel-right" id="panel-right" aria-label="临床参数与医学解析面板">
+          <div class="sheet-bar mobile-only" id="mobile-sheet-bar">
+            <span class="sheet-title" id="mobile-sheet-title">分层解剖控制与横断面</span>
+            <button class="sheet-toggle-btn" id="btn-sheet-toggle">展开 ⬆</button>
+          </div>
+          <div class="panel-scroll" id="panel-content"></div>
+        </aside>
+      </main>
+      <footer class="designer-credit" aria-label="设计署名">
+        <span>张瑞华医生设计</span>
+        <span lang="en">Designed by Dr. Zhang Ruihua</span>
+      </footer>
+    </div>
+
+    <!-- Verified References Modal -->
+    <div class="modal-backdrop hidden" id="modal-references" role="dialog" aria-modal="true" aria-labelledby="refs-modal-title">
+      <div class="modal-box">
+        <div class="modal-head">
+          <div>
+            <h2 id="refs-modal-title">循证原始医学文献库 (Verified Primary Literature)</h2>
+            <p class="modal-sub">全部引用经 DOI / PMID 核查，可点击直达原始期刊或 PubMed 摘要页。</p>
+          </div>
+          <button class="modal-close" data-close-modal="modal-references" aria-label="关闭文献库">×</button>
+        </div>
+        <div class="modal-filter-bar">
+          <input id="ref-search-input" type="search" placeholder="筛选作者、年份、关键词（如 Hasselman / BAMIC / Degloving / RFT）..." />
+        </div>
+        <div class="modal-body" id="refs-modal-body"></div>
+      </div>
+    </div>
+
+    <!-- Scientific Boundaries Modal -->
+    <div class="modal-backdrop hidden" id="modal-disclaimer" role="dialog" aria-modal="true" aria-labelledby="disc-modal-title">
+      <div class="modal-box modal-box-sm">
+        <div class="modal-head">
+          <div>
+            <h2 id="disc-modal-title">科学边界与临床使用声明</h2>
+            <p class="modal-sub">Scientific Boundaries &amp; Intended Clinical Education Scope</p>
+          </div>
+          <button class="modal-close" data-close-modal="modal-disclaimer" aria-label="关闭声明">×</button>
+        </div>
+        <div class="modal-body">
+          <div class="disclaimer-card">
+            <h4>1. 程序化教学模型 ≠ 真实个体影像</h4>
+            <p>本三维模型及横断面 SVG 图谱为基于经典解剖学（Hasselman 1995; Ryan 2014; Grob 2016）构建的程序化教学示意几何，旨在精确展现双起源头、肌内中央腱、“肌中肌”羽状构筑及远端三层关系；<strong>严禁将教学图谱视作具体患者的 MRI/CT 或超声实测影像</strong>。</p>
+          </div>
+          <div class="disclaimer-card">
+            <h4>2. 半定量生物力学趋势 ≠ 个体化有限元应力或诊断阈值</h4>
+            <p>界面显示的力臂曲线、肌腱单位长度变化（MTU Δ%）、协同肌募集倾向及能量流向基于公开骨骼肌肉建模数据（Visser 1990; Arnold 2010; Prilutsky 1994）的几何趋势推导，<strong>不代表特定患者真实组织内应力、张力极限或手术指征阈值</strong>。</p>
+          </div>
+          <div class="disclaimer-card">
+            <h4>3. 基于客观标准的康复进阶 ≠ 固定日历恢复期</h4>
+            <p>本实验室所有损伤康复路径均严格以临床症状、组织负荷耐受度、等速/等长肌力对称性（LSI）及专项动态测试通关为进阶门禁（Macdonald 2019; McAleer 2022），<strong>刻意不设定“几周必定复出”的固定时间表</strong>。文献中提及的愈合时间差仅作为组织亚型间预后差异的群体参考趋势。</p>
+          </div>
+          <div class="disclaimer-card">
+            <h4>4. BAMIC 分级与解剖损伤模式互补使用</h4>
+            <p>BAMIC（0–4 级 + a/b/c 后缀）刻画横截范围与受累组织属性，但不能替代对具体解剖头（直头 vs. 反折头）、肌内脱套裂隙（Degloving）及远端三层深度的独立定位诊断。</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

@@ -1,0 +1,20 @@
+{
+  "name": "rectus-femoris-3d-lab",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "股直肌 Rectus Femoris 3D Lab — 面向骨科运动医学医生与物理治疗师的三维双关节肌腱解剖、生物力学、损伤影像/BAMIC分型及ACL取腱交互式实验室",
+  "scripts": {
+    "dev": "vite",
+    "check": "node scripts/check.mjs",
+    "build": "vite build && node scripts/inline.mjs",
+    "zip": "node scripts/package-zip.mjs",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "three": "^0.169.0"
+  },
+  "devDependencies": {
+    "vite": "^5.4.11"
+  }
+}
