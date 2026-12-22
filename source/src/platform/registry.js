@@ -1,0 +1,57 @@
+/**
+ * platform/registry.js
+ * Metadata registry for live Lower Limb Muscle Injury Lab modules and planned expansion slots.
+ */
+export const PLATFORM_MODULES_META = [
+  {
+    id: 'rectusFemoris',
+    status: 'live',
+    code: 'RF',
+    accent: '#38bdf8',
+    shortZh: '股直肌',
+    regionZh: '大腿前侧 · 双关节伸膝/屈髋肌',
+    titleZh: '股直肌损伤实验室 (Rectus Femoris 3D Lab)',
+    summaryZh: '直头/反折头双起源、肌内中央腱与“肌中肌”双层羽状构筑、5大动作机制、BAMIC与7模式4级分型、Aspetar六阶段康复（6个3D动作）及 ACL 浅层 RFT 取腱示意。',
+    highlights: ['肌中肌双层构筑', 'BAMIC + 7模式×4级', 'Aspetar 2026 六阶段', 'ACL RFT 三层取腱'],
+    quickModes: [
+      { id: 'anatomy', label: '解剖分层' },
+      { id: 'biomech', label: '力学与动作' },
+      { id: 'injury', label: '损伤与 BAMIC' },
+      { id: 'rehab', label: '康复实验室' },
+      { id: 'acl', label: 'ACL 取腱' },
+    ],
+  },
+  {
+    id: 'hamstring',
+    status: 'live',
+    code: 'HS',
+    accent: '#f97316',
+    shortZh: '腘绳肌',
+    regionZh: '大腿后侧 · 四头肌群 / 双神经支配',
+    titleZh: '腘绳肌损伤实验室 (Hamstring Injury Lab)',
+    summaryZh: '独立呈现 BFlh（中央腱）/ BFsh（单关节腓总N）/ ST（腱划+长圆腱）/ SM（宽扁游离腱+三臂止点）及坐骨神经分叉；Askling I/II 型机制、远端 T 形交界、L-Protocol + NHE + RDL 康复及撕脱修复/ST取腱。',
+    highlights: ['四肌独立建模与坐骨神经', 'BFsh 单关节零髋力臂验证', 'Askling I/II + T形交界', '撕脱锚钉修复 + ST取腱'],
+    quickModes: [
+      { id: 'anatomy', label: '解剖分层' },
+      { id: 'biomech', label: '四肌力学' },
+      { id: 'injury', label: '损伤分型' },
+      { id: 'rehab', label: '康复实验室' },
+      { id: 'surgical', label: '手术与取腱' },
+    ],
+  },
+];
+
+export const PLANNED_EXPANSION_SLOTS = [
+  {
+    id: 'tricepsSurae',
+    code: 'TS',
+    titleZh: '小腿三头肌 / 跟腱 (规划中)',
+    descZh: '后续可复用 LowerLimbViewer 扩展比目鱼肌、腓肠肌内外侧头与跟腱肌腱病/Tennis Leg 模块。',
+  },
+  {
+    id: 'adductorLongus',
+    code: 'AL',
+    titleZh: '长收肌 / 内收肌群 (规划中)',
+    descZh: '后续可接入耻骨联合腱板、内收肌拉伤与运动员腹股沟痛评估模块。',
+  },
+];

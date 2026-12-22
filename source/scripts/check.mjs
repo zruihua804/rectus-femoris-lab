@@ -15,7 +15,7 @@ import {
   evaluateMovementAt,
   evaluateRehabExerciseAt,
   solveBiomechanics,
-} from '../src/biomechanics.js';
+} from '../src/modules/rectusFemoris/rfBiomechanics.js';
 import {
   ACL_RFT_MODULE,
   ANATOMY_INFO,
@@ -24,34 +24,69 @@ import {
   MOVEMENT_DEMOS,
   REFERENCES,
   RTS_COMPARISON_BENCHMARKS,
-} from '../src/clinicalData.js';
+} from '../src/modules/rectusFemoris/rfClinicalData.js';
 import {
   ASPETAR_SIX_PHASES,
   ASPETAR_STRENGTH_PROGRESSIONS,
   ASPETAR_STRENGTH_STREAMS,
   REHAB_EXERCISE_ORDER,
   REHAB_EXERCISES,
-} from '../src/rehabData.js';
+} from '../src/modules/rectusFemoris/rfRehabData.js';
 import {
   renderAxialCrossSectionSvg,
   renderBiomechanicsCurveSvg,
   renderRehabCurveSvg,
   renderRtsComparisonSvg,
   renderRtsTimelineSvg,
-} from '../src/crossSectionSvg.js';
+} from '../src/modules/rectusFemoris/rfSvg.js';
+import { createMaterials } from '../src/core/materials.js';
 import {
   buildFemur,
   buildPatella,
   buildPelvis,
-  buildRectusFemorisSystem,
   buildTibiaAndFibula,
   buildWholeBodyPostureLayer,
-  createMaterials,
   solvePatellarTrochlearPose,
+} from '../src/core/skeleton.js';
+import {
+  buildRectusFemorisSystem,
   updateRectusFemorisSystem,
-} from '../src/geometry.js';
+} from '../src/modules/rectusFemoris/rfRig.js';
+import {
+  HAM_MOVEMENT_CYCLES,
+  HAM_NEUTRAL_POSE,
+  evaluateHamMovementAt,
+  evaluateHamRehabExerciseAt,
+  solveHamstringBiomechanics,
+} from '../src/modules/hamstring/hamBiomechanics.js';
+import {
+  ASKLING_TYPES,
+  HAM_ANATOMY_INFO,
+  HAM_CLINICAL_TESTS,
+  HAM_INJURY_PATTERNS,
+  HAM_REFERENCES,
+  HAM_RTS_BENCHMARKS,
+  HAM_SURGICAL_MODULE,
+} from '../src/modules/hamstring/hamClinicalData.js';
+import {
+  HAM_REHAB_EXERCISES,
+  HAM_REHAB_ORDER,
+  HAM_REHAB_PHASES,
+} from '../src/modules/hamstring/hamRehabData.js';
+import {
+  buildHamstringSystem,
+  updateHamstringSystem,
+} from '../src/modules/hamstring/hamRig.js';
+import {
+  renderHamAxialCrossSectionSvg,
+  renderHamBiomechCurveSvg,
+  renderHamRehabCurveSvg,
+  renderHamRtsComparisonSvg,
+  renderHamRtsTimelineSvg,
+} from '../src/modules/hamstring/hamSvg.js';
+import { ALL_REFERENCES } from '../src/platform/references.js';
 
-console.log('Running Rectus Femoris 3D Lab integrity checks...\n');
+console.log('Running Lower Limb Muscle Injury Lab (RF + Hamstring) integrity checks...\n');
 
 // 1. Biomechanics monotonicity & clinical directionality
 const neutral = solveBiomechanics(NEUTRAL_POSE);
@@ -699,4 +734,249 @@ for (const prog of [0.0, 0.25, 0.56, 0.85]) {
   }
 }
 console.log('✓ Simplified Whole-Body Posture Layer, contextual props, standing floor-pinning & Reverse Nordic knee-pinning verified\n');
+
+// ============================================================================
+// 6. HAMSTRING INJURY LAB VERIFICATION SUITE
+// ============================================================================
+console.log('Running Hamstring Injury Lab verification suite...');
+
+// 6a. Biomechanics polarity & STRICT BFsh monoarticular invariance!
+const hNeu = solveHamstringBiomechanics(HAM_NEUTRAL_POSE);
+const hSprint = solveHamstringBiomechanics({ hipFlexDeg: 72, kneeFlexDeg: 16, pelvicTiltDeg: 10, activationContext: 'sprint' });
+const hStretch = solveHamstringBiomechanics({ hipFlexDeg: 108, kneeFlexDeg: 3, pelvicTiltDeg: 8, activationContext: 'stretch' });
+const hShort = solveHamstringBiomechanics({ hipFlexDeg: -15, kneeFlexDeg: 125, pelvicTiltDeg: -8 });
+
+assert.ok(hSprint.muscles.bflh.mtuDeltaPct > 14, `Expected late-swing sprint BFlh stretch > 14%, got ${hSprint.muscles.bflh.mtuDeltaPct}`);
+assert.ok(hStretch.muscles.sm.mtuDeltaPct > 18, `Expected high-kick SM stretch > 18%, got ${hStretch.muscles.sm.mtuDeltaPct}`);
+assert.ok(hShort.muscles.bflh.mtuDeltaPct < -14, `Expected deep-flex BFlh shortening < -14%, got ${hShort.muscles.bflh.mtuDeltaPct}`);
+assert.ok(hSprint.muscles.st.kneeMomentArmCm > hSprint.muscles.bflh.kneeMomentArmCm, 'ST must have larger knee flexion lever arm than BFlh (Bourne 2018)');
+assert.ok(hSprint.muscles.bflh.hipMomentArmCm > hSprint.muscles.sm.hipMomentArmCm, 'BFlh must have larger hip extension lever arm than SM');
+
+// BFsh monoarticular zero-hip-lever invariance test
+const bfshA = solveHamstringBiomechanics({ hipFlexDeg: -20, kneeFlexDeg: 30, pelvicTiltDeg: -15 });
+const bfshB = solveHamstringBiomechanics({ hipFlexDeg: 105, kneeFlexDeg: 30, pelvicTiltDeg: 20 });
+assert.equal(bfshA.muscles.bfsh.hipMomentArmCm, 0.0, 'BFsh hip moment arm must be strictly 0.0 cm');
+assert.equal(bfshA.muscles.bfsh.mtuDeltaPct, bfshB.muscles.bfsh.mtuDeltaPct, 'BFsh MTU length must be invariant to hip flexion and pelvic tilt!');
+assert.ok(bfshB.muscles.bflh.mtuDeltaPct - bfshA.muscles.bflh.mtuDeltaPct > 20, 'Biarticular BFlh must lengthen strongly with hip flexion + anterior tilt');
+assert.ok(bfshB.tJunctionShearIdx > bfshA.tJunctionShearIdx || bfshB.tJunctionShearIdx > 50, 'T-junction shear index must reflect BFlh-BFsh strain mismatch');
+
+// 6b. All 5 Hamstring movement cycles & 6 rehab cycles
+for (const mId of Object.keys(HAM_MOVEMENT_CYCLES)) {
+  for (const p of [0, 0.25, 0.5, 0.72, 0.95]) {
+    const ev = evaluateHamMovementAt(mId, p);
+    assert.ok(Number.isFinite(ev.muscles.bflh.mtuDeltaPct) && Number.isFinite(ev.muscles.bfsh.mtuDeltaPct), `NaN in ham movement ${mId}`);
+  }
+}
+assert.equal(HAM_REHAB_ORDER.length, 6, 'Expected 6 Hamstring rehab exercises');
+for (const exId of HAM_REHAB_ORDER) {
+  const ex = HAM_REHAB_EXERCISES[exId];
+  assert.ok(ex && ex.contrastControl, `Missing Hamstring rehab exercise spec: ${exId}`);
+  const rA = evaluateHamRehabExerciseAt(exId, ex.peakProgress, { paramVal: ex.contrastControl.presetAVal });
+  const rB = evaluateHamRehabExerciseAt(exId, ex.peakProgress, { paramVal: ex.contrastControl.presetBVal });
+  assert.ok(Number.isFinite(rA.muscles.bflh.mtuDeltaPct) && Number.isFinite(rB.muscles.bflh.mtuDeltaPct), `NaN in ham rehab ${exId}`);
+}
+// RDL straight-knee stretches BFlh more than bent-knee
+const rdl14 = evaluateHamRehabExerciseAt('rdl', 0.50, { paramVal: 14 });
+const rdl48 = evaluateHamRehabExerciseAt('rdl', 0.50, { paramVal: 48 });
+assert.ok(rdl14.muscles.bflh.mtuDeltaPct > rdl48.muscles.bflh.mtuDeltaPct + 4, 'Straight-knee RDL (14°) must lengthen BFlh more than bent-knee RDL (48°)');
+
+// 6c. Clinical data, references & unified platform registry
+const hamRefKeys = Object.keys(HAM_REFERENCES);
+assert.ok(hamRefKeys.length >= 20, `Expected >= 20 Hamstring references, got ${hamRefKeys.length}`);
+for (const r of Object.values(HAM_REFERENCES)) {
+  assert.ok(r.doi && r.doi.includes('10.'), `Invalid DOI for ${r.id}`);
+  assert.ok(r.pmid && /^\d+$/.test(r.pmid), `Invalid PMID for ${r.id}`);
+}
+assert.ok(Object.keys(ALL_REFERENCES).length >= 55, `Expected >= 55 total unified references, got ${Object.keys(ALL_REFERENCES).length}`);
+assert.ok(Object.keys(HAM_ANATOMY_INFO).length >= 20, 'Expected >= 20 Hamstring anatomy entries');
+assert.equal(HAM_INJURY_PATTERNS.length, 7, 'Expected 7 Hamstring injury patterns');
+assert.equal(ASKLING_TYPES.length, 2, 'Expected Askling Type I & II definitions');
+assert.ok(HAM_CLINICAL_TESTS.length >= 4, 'Expected >= 4 special clinical tests');
+assert.equal(Object.keys(HAM_SURGICAL_MODULE.procedures).length, 2, 'Expected 2 Hamstring surgical procedures');
+assert.equal(HAM_REHAB_PHASES.length, 4, 'Expected 4 Hamstring rehab phases');
+assert.equal(HAM_RTS_BENCHMARKS.length, 7, 'Expected 7 Hamstring RTS benchmarks');
+
+// 6d. Hamstring SVGs
+for (const lvl of [0.1, 0.35, 0.68, 0.90]) {
+  assert.ok(renderHamAxialCrossSectionSvg(lvl, 'distalTJunction', null, 3).includes('<svg'), 'Invalid Ham axial SVG');
+}
+for (const mId of Object.keys(HAM_MOVEMENT_CYCLES)) {
+  assert.ok(renderHamBiomechCurveSvg(mId, 0.72, [0.64, 0.86]).includes('<svg'), `Invalid Ham biomech SVG for ${mId}`);
+}
+for (const inj of HAM_INJURY_PATTERNS) {
+  for (const g of [1, 2, 3, 4]) {
+    const html = renderHamRtsTimelineSvg(inj, g);
+    assert.ok(html.includes('<svg') || html.includes('rts-redirect-box'), `Invalid Ham RTS markup for ${inj.id} G${g}`);
+  }
+}
+assert.ok(renderHamRtsComparisonSvg('bflhProxMtj').includes('<svg'), 'Invalid Ham RTS comparison SVG');
+for (const exId of HAM_REHAB_ORDER) {
+  const ex = HAM_REHAB_EXERCISES[exId];
+  assert.ok(renderHamRehabCurveSvg(exId, ex.peakProgress, ex.contrastControl.presetBVal, { band: ex.curveBand, shortZh: ex.shortZh }).includes('<svg'), `Invalid Ham rehab SVG for ${exId}`);
+}
+
+// 6e. Headless Three.js 3D Hamstring Rig Verification (Origins, Insertions, Constant Tendons, Bulge, No NaNs)
+const hScene = new THREE.Scene();
+const hPel = buildPelvis(mats);
+const hFem = buildFemur(mats);
+const hPat = buildPatella(mats);
+const hTib = buildTibiaAndFibula(mats);
+const hRoot = new THREE.Group();
+hScene.add(hRoot);
+hRoot.add(hPel.group, hFem.group);
+hFem.group.add(hPat.group, hTib.group);
+hTib.group.position.copy(hFem.anchors.kneeCenter);
+
+const hPN = {
+  ischialConjoint: mkProbe(hPel.group, 0.47, -0.68, -0.32),
+  ischialSTMedial: mkProbe(hPel.group, 0.52, -0.67, -0.30),
+  ischialSM: mkProbe(hPel.group, 0.32, -0.53, -0.27),
+  sciaticNotch: mkProbe(hPel.group, -0.08, -0.20, -0.44),
+  gluteMaxOrig: mkProbe(hPel.group, 0.18, 0.82, -0.56),
+  adductorOrig: mkProbe(hPel.group, 0.62, -0.52, -0.06),
+};
+const hFN = {
+  greaterTrochPost: mkProbe(hFem.group, -0.54, -0.35, -0.22),
+  proxPost: mkProbe(hFem.group, -0.20, -1.05, -0.24),
+  midPost: mkProbe(hFem.group, -0.18, -2.35, -0.24),
+  distPost: mkProbe(hFem.group, -0.15, -3.55, -0.26),
+  bfshTop: mkProbe(hFem.group, -0.40, -1.52, -0.10),
+  bfshMid: mkProbe(hFem.group, -0.34, -2.38, -0.09),
+  bfshLow: mkProbe(hFem.group, -0.31, -3.22, -0.14),
+  poplitealCenter: mkProbe(hFem.group, -0.12, -4.05, -0.28),
+  medCondylePost: mkProbe(hFem.group, 0.12, -4.05, -0.25),
+  latCondylePost: mkProbe(hFem.group, -0.36, -4.05, -0.24),
+};
+const hTN = {
+  pesAnserinusST: mkProbe(hTib.group, 0.22, -0.66, 0.09),
+  smDirect: mkProbe(hTib.group, 0.25, -0.26, -0.24),
+  smAnterior: mkProbe(hTib.group, 0.32, -0.31, 0.02),
+  smObliquePop: mkProbe(hTib.group, -0.04, -0.16, -0.27),
+  fibulaHead: mkProbe(hTib.group, -0.36, -0.40, -0.13),
+  fibulaApex: mkProbe(hTib.group, -0.38, -0.31, -0.16),
+  gastrocDist: mkProbe(hTib.group, 0.02, -3.20, -0.24),
+};
+
+const hamSys = buildHamstringSystem(mats);
+hScene.add(hamSys.root);
+
+const hamTestCases = [
+  { key: 'neutral', hip: 0, knee: 5, tilt: 0, inj: null, grade: 2, surg: false, proc: 'avulsionRepair', sProg: 0 },
+  { key: 'sprintPeak', hip: 72, knee: 16, tilt: 10, inj: 'bflhIntratendinous', grade: 3, surg: false, proc: 'avulsionRepair', sProg: 0 },
+  { key: 'stretchPeak', hip: 108, knee: 3, tilt: 8, inj: 'smProxFreeTendon', grade: 2, surg: false, proc: 'avulsionRepair', sProg: 0 },
+  { key: 'deepShort', hip: -15, knee: 125, tilt: -8, inj: null, grade: 2, surg: false, proc: 'avulsionRepair', sProg: 0 },
+  { key: 'avulsion', hip: 10, knee: 30, tilt: 0, inj: 'proximalAvulsion', grade: 4, surg: false, proc: 'avulsionRepair', sProg: 0 },
+  { key: 'tJunction', hip: 14, knee: 22, tilt: 0, inj: 'distalTJunction', grade: 3, surg: false, proc: 'avulsionRepair', sProg: 0 },
+  { key: 'surgRepair', hip: 10, knee: 30, tilt: 0, inj: null, grade: 2, surg: true, proc: 'avulsionRepair', sProg: 0.72 },
+  { key: 'stHarvest', hip: 18, knee: 78, tilt: 0, inj: null, grade: 2, surg: true, proc: 'stHarvest', sProg: 0.55 },
+];
+
+const hExcursion = {};
+for (const tc of hamTestCases) {
+  const bio = solveHamstringBiomechanics({ hipFlexDeg: tc.hip, kneeFlexDeg: tc.knee, pelvicTiltDeg: tc.tilt });
+  hRoot.rotation.x = 0;
+  hRoot.position.set(0, 0, 0);
+  hPel.group.rotation.x = bio.pose.pelvicTiltDeg * DEG2RAD;
+  hFem.group.rotation.x = -bio.pose.hipFlexDeg * DEG2RAD;
+  hTib.group.rotation.x = bio.pose.kneeFlexDeg * DEG2RAD;
+  hScene.updateMatrixWorld(true);
+
+  const wp = (o) => o.getWorldPosition(new THREE.Vector3());
+  const fq = hFem.group.getWorldQuaternion(new THREE.Quaternion());
+  const anchors = {
+    ischialConjointWorld: wp(hPN.ischialConjoint),
+    ischialSTMedialWorld: wp(hPN.ischialSTMedial),
+    ischialSMWorld: wp(hPN.ischialSM),
+    sciaticNotchWorld: wp(hPN.sciaticNotch),
+    gluteMaxOrigWorld: wp(hPN.gluteMaxOrig),
+    adductorOrigWorld: wp(hPN.adductorOrig),
+    greaterTrochPostWorld: wp(hFN.greaterTrochPost),
+    femurProxPostWorld: wp(hFN.proxPost),
+    femurMidPostWorld: wp(hFN.midPost),
+    femurDistPostWorld: wp(hFN.distPost),
+    bfshTopWorld: wp(hFN.bfshTop),
+    bfshMidWorld: wp(hFN.bfshMid),
+    bfshLowWorld: wp(hFN.bfshLow),
+    poplitealCenterWorld: wp(hFN.poplitealCenter),
+    medCondylePostWorld: wp(hFN.medCondylePost),
+    latCondylePostWorld: wp(hFN.latCondylePost),
+    pesAnserinusSTWorld: wp(hTN.pesAnserinusST),
+    smDirectWorld: wp(hTN.smDirect),
+    smAnteriorWorld: wp(hTN.smAnterior),
+    smObliquePopWorld: wp(hTN.smObliquePop),
+    fibulaHeadWorld: wp(hTN.fibulaHead),
+    fibulaHeadApexWorld: wp(hTN.fibulaApex),
+    gastrocDistWorld: wp(hTN.gastrocDist),
+    thighMedialAxisWorld: new THREE.Vector3(1, 0, 0).applyQuaternion(fq),
+    thighAnteriorAxisWorld: new THREE.Vector3(0, 0, 1).applyQuaternion(fq),
+  };
+
+  updateHamstringSystem(hamSys, anchors, {
+    pose: bio.pose,
+    bflhDeltaPct: bio.muscles.bflh.mtuDeltaPct,
+    bfshDeltaPct: bio.muscles.bfsh.mtuDeltaPct,
+    stDeltaPct: bio.muscles.st.mtuDeltaPct,
+    smDeltaPct: bio.muscles.sm.mtuDeltaPct,
+    activeInjuryId: tc.inj,
+    injuryGrade: tc.grade,
+    surgicalActive: tc.surg,
+    surgicalProcedure: tc.proc,
+    surgicalProgress: tc.sProg,
+    axialLevel: 0.42,
+    animTimeSec: 1.0,
+  });
+
+  // Zero NaNs across all hamstring meshes
+  hScene.traverse((obj) => {
+    if (obj.isMesh && obj.geometry) {
+      const pos = obj.geometry.attributes.position;
+      for (let i = 0; i < pos.array.length; i++) {
+        assert.ok(Number.isFinite(pos.array[i]), `Non-finite hamstring vertex at ${tc.key}`);
+      }
+    }
+  });
+
+  if (tc.key === 'neutral') {
+    assert.ok(ringCentroid(hamSys.layers.bflhConjointTendon.geometry.attributes.position, 10, 0).distanceTo(anchors.ischialConjointWorld) < 0.03, 'BFlh detached from conjoint facet');
+    assert.ok(ringCentroid(hamSys.layers.smProximalFreeTendon.geometry.attributes.position, 12, 0).distanceTo(anchors.ischialSMWorld) < 0.03, 'SM detached from superolateral facet');
+    assert.ok(ringCentroid(hamSys.layers.bflhDistalTendon.geometry.attributes.position, 10, 14).distanceTo(anchors.fibulaHeadApexWorld) < 0.04, 'BFlh detached from fibular head');
+    assert.ok(ringCentroid(hamSys.layers.stDistalCordTendon.geometry.attributes.position, 10, 26).distanceTo(anchors.pesAnserinusSTWorld) < 0.04, 'ST cord tendon detached from pes anserinus');
+    assert.ok(ringCentroid(hamSys.layers.smDistalDirect.geometry.attributes.position, 10, 12).distanceTo(anchors.smDirectWorld) < 0.04, 'SM direct arm detached from posterior medial tibia');
+  }
+
+  if (tc.key === 'neutral' || tc.key === 'deepShort' || tc.key === 'sprintPeak' || tc.key === 'stretchPeak') {
+    hExcursion[tc.key] = {
+      bflhProx: measureTubeCenterlineLen(hamSys.layers.bflhConjointTendon, 14, 10),
+      bflhBelly: measureTubeCenterlineLen(hamSys.layers.bflhBelly, 28, 16),
+      bflhDist: measureTubeCenterlineLen(hamSys.layers.bflhDistalTendon, 14, 10),
+      bflhRad: measureRingRadius(hamSys.layers.bflhBelly, 16, 14),
+      stCord: measureTubeCenterlineLen(hamSys.layers.stDistalCordTendon, 26, 10),
+      smProx: measureTubeCenterlineLen(hamSys.layers.smProximalFreeTendon, 22, 12),
+      smBelly: measureTubeCenterlineLen(hamSys.layers.smBelly, 24, 16),
+    };
+  }
+}
+
+const hNeuM = hExcursion.neutral;
+const hVals = Object.values(hExcursion);
+const bflhProxVar = spanRatio(hVals.map((m) => m.bflhProx), hNeuM.bflhProx);
+const bflhDistVar = spanRatio(hVals.map((m) => m.bflhDist), hNeuM.bflhDist);
+const stCordVar = spanRatio(hVals.map((m) => m.stCord), hNeuM.stCord);
+const smProxVar = spanRatio(hVals.map((m) => m.smProx), hNeuM.smProx);
+const bflhBulge = hExcursion.deepShort.bflhRad / hExcursion.stretchPeak.bflhRad;
+
+assert.ok(bflhProxVar <= 0.10, `BFlh proximal tendon varied too much: ${(bflhProxVar * 100).toFixed(1)}%`);
+assert.ok(bflhDistVar <= 0.10, `BFlh distal tendon varied too much: ${(bflhDistVar * 100).toFixed(1)}%`);
+assert.ok(stCordVar <= 0.10, `ST distal cord tendon varied too much: ${(stCordVar * 100).toFixed(1)}%`);
+assert.ok(smProxVar <= 0.10, `SM proximal free tendon varied too much: ${(smProxVar * 100).toFixed(1)}%`);
+assert.ok(hExcursion.stretchPeak.bflhBelly > hExcursion.deepShort.bflhBelly + 1.5, 'BFlh belly must show substantial contractile length excursion!');
+const bflhBellyDelta = hExcursion.stretchPeak.bflhBelly - hExcursion.deepShort.bflhBelly;
+const bflhTotalDelta =
+  (hExcursion.stretchPeak.bflhProx * 0.28 + hExcursion.stretchPeak.bflhBelly + hExcursion.stretchPeak.bflhDist * 0.20) -
+  (hExcursion.deepShort.bflhProx * 0.28 + hExcursion.deepShort.bflhBelly + hExcursion.deepShort.bflhDist * 0.20);
+assert.ok(bflhBellyDelta / Math.max(1e-4, bflhTotalDelta) >= 0.90, 'BFlh belly must absorb >= 90% of total excursion');
+assert.ok(bflhBulge >= 1.25, `BFlh volume-conserving bulge too small (${bflhBulge.toFixed(2)}x)`);
+
+console.log(`✓ Hamstring 3D rig verified across ${hamTestCases.length} poses: BFlh belly ${hExcursion.deepShort.bflhBelly.toFixed(2)}→${hExcursion.stretchPeak.bflhBelly.toFixed(2)} (${bflhBulge.toFixed(2)}x bulge), tendons near-constant (BFlhProx ${(bflhProxVar*100).toFixed(1)}%, BFlhDist ${(bflhDistVar*100).toFixed(1)}%, STCord ${(stCordVar*100).toFixed(1)}%, SMProx ${(smProxVar*100).toFixed(1)}%)`);
+console.log(`✓ BFsh monoarticular zero-hip-lever invariance & all 20 new Hamstring citations (total ${Object.keys(ALL_REFERENCES).length} refs) verified\n`);
 console.log('ALL CHECKS PASSED SUCCESSFULLY.');

@@ -4,11 +4,11 @@ import assert from 'node:assert/strict';
 
 const distDir = path.resolve(process.cwd(), 'dist');
 const indexPath = path.join(distDir, 'index.html');
-const outPath = path.join(distDir, 'rectus-femoris-3d-lab.html');
+const platformOutPath = path.join(distDir, 'lower-limb-muscle-injury-lab.html');
+const legacyOutPath = path.join(distDir, 'rectus-femoris-3d-lab.html');
 
 let html = fs.readFileSync(indexPath, 'utf8');
 
-// Inline stylesheets
 html = html.replace(/<link\b[^>]*rel=["']stylesheet["'][^>]*href=["']([^"']+)["'][^>]*>/gi, (full, href) => {
   const cleanHref = href.replace(/^\.\//, '').replace(/^\//, '');
   const cssPath = path.join(distDir, cleanHref);
@@ -17,7 +17,6 @@ html = html.replace(/<link\b[^>]*rel=["']stylesheet["'][^>]*href=["']([^"']+)["'
   return `<style>\n${css}\n</style>`;
 });
 
-// Inline module scripts (escape </script so script tags inside strings never close early)
 html = html.replace(/<script\b[^>]*type=["']module["'][^>]*src=["']([^"']+)["'][^>]*><\/script>/gi, (full, src) => {
   const cleanSrc = src.replace(/^\.\//, '').replace(/^\//, '');
   const jsPath = path.join(distDir, cleanSrc);
@@ -26,10 +25,10 @@ html = html.replace(/<script\b[^>]*type=["']module["'][^>]*src=["']([^"']+)["'][
   return `<script type="module">\n${js}\n</script>`;
 });
 
-// Verify no unresolved external local asset references remain
-assert.ok(!/<link\b[^>]*rel=["']stylesheet["'][^>]*href=["'][^"']+["']/i.test(html), 'Unresolved stylesheet href remained in standalone bundle');
-assert.ok(!/<script\b[^>]*src=["'][^"']+["']/i.test(html), 'Unresolved script src remained in standalone bundle');
+assert.ok(!/<link\b[^>]*rel=["']stylesheet["'][^>]*href=["'][^"']+["']/i.test(html), 'Unresolved stylesheet href remained');
+assert.ok(!/<script\b[^>]*src=["'][^"']+["']/i.test(html), 'Unresolved script src remained');
 
-fs.writeFileSync(outPath, html, 'utf8');
-const kb = (fs.statSync(outPath).size / 1024).toFixed(1);
-console.log(`Generated standalone offline bundle: ${outPath} (${kb} KB)`);
+fs.writeFileSync(platformOutPath, html, 'utf8');
+fs.writeFileSync(legacyOutPath, html, 'utf8');
+const kb = (fs.statSync(platformOutPath).size / 1024).toFixed(1);
+console.log(`Generated standalone offline bundles:\n  - ${platformOutPath} (${kb} KB)\n  - ${legacyOutPath} (${kb} KB)`);

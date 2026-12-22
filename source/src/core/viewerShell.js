@@ -1,0 +1,835 @@
+/**
+ * core/viewerShell.js
+ * Shared Three.js WebGL interactive viewer engine for the Lower Limb Muscle Injury Lab.
+ * Hosts the shared right lower-limb skeleton & posture props, and mounts pluggable
+ * muscle-group rig plugins (Rectus Femoris, Hamstring, future Calf/Adductor modules).
+ */
+import * as THREE from 'three';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { DEG2RAD } from './math.js';
+import { createMaterials } from './materials.js';
+import {
+  buildFemur,
+  buildPatella,
+  buildPelvis,
+  buildTibiaAndFibula,
+  buildWholeBodyPostureLayer,
+  solvePatellarTrochlearPose,
+} from './skeleton.js';
+
+export class LowerLimbViewer {
+  constructor(canvas, { onSelectAnatomy } = {}) {
+    this.canvas = canvas;
+    this.onSelectAnatomy = onSelectAnatomy || (() => {});
+
+    this.state = {
+      pose: { hipFlexDeg: 0, kneeFlexDeg: 5, pelvicTiltDeg: 0 },
+      poseExtra: { bodyLeanDeg: 0, verticalLift: 0 },
+      boneOpacity: 0.85,
+      interactionMode: 'orbit',
+      currentCameraPreset: 'obliqueFront',
+      selectedStructureId: null,
+      rehabPostureVisible: false,
+      layers: { bones: true },
+      moduleState: {},
+    };
+
+    this.plugins = new Map();
+    this.builtRigs = new Map();
+    this.activePlugin = null;
+    this.activeRig = null;
+    this.cameraPresets = {};
+    this.visualPresets = {};
+
+    this.structureRegistry = {};
+    this.userHiddenIds = new Set();
+    this.cameraAnim = null;
+    this.clock = new THREE.Clock();
+    this.animTimeSec = 0;
+    this.disposed = false;
+
+    this._initRenderer();
+    this._initLighting();
+    this._initControls();
+    this._initSharedSkeleton();
+    this._initInteraction();
+
+    this.resize();
+    this._startLoop();
+  }
+
+  _initRenderer() {
+    this.scene = new THREE.Scene();
+    this.scene.background = null;
+
+    this.camera = new THREE.PerspectiveCamera(36, 1, 0.1, 100);
+    this.camera.position.set(-3.9, -1.65, 6.4);
+
+    this.renderer = new THREE.WebGLRenderer({
+      canvas: this.canvas,
+      antialias: true,
+      alpha: true,
+      powerPreference: 'high-performance',
+    });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.06;
+
+    this.materials = createMaterials();
+
+    const ringGeo = new THREE.RingGeometry(1.4, 1.44, 64);
+    ringGeo.rotateX(-Math.PI / 2);
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: 0x38bdf8,
+      transparent: true,
+      opacity: 0.15,
+      side: THREE.DoubleSide,
+    });
+    this.floorRing = new THREE.Mesh(ringGeo, ringMat);
+    this.floorRing.position.set(-0.1, -8.0, 0);
+    this.scene.add(this.floorRing);
+  }
+
+  _initLighting() {
+    const hemi = new THREE.HemisphereLight(0xe0f2fe, 0x0f172a, 1.08);
+    this.scene.add(hemi);
+
+    const key = new THREE.DirectionalLight(0xfffbeb, 1.50);
+    key.position.set(-4.5, 4.5, 6.5);
+    key.castShadow = true;
+    key.shadow.mapSize.set(1024, 1024);
+    key.shadow.camera.near = 1;
+    key.shadow.camera.far = 22;
+    key.shadow.camera.left = -4;
+    key.shadow.camera.right = 4;
+    key.shadow.camera.top = 4;
+    key.shadow.camera.bottom = -9;
+    key.shadow.bias = -0.0005;
+    this.scene.add(key);
+
+    const fill = new THREE.DirectionalLight(0x93c5fd, 0.72);
+    fill.position.set(5.5, 1.0, 4.0);
+    this.scene.add(fill);
+
+    // Stronger posterior-rim light so both anterior RF & posterior Hamstring models sculpt crisply
+    const rim = new THREE.DirectionalLight(0xbae6fd, 0.92);
+    rim.position.set(-1.5, 1.8, -7.2);
+    this.scene.add(rim);
+  }
+
+  _initControls() {
+    this.controls = new OrbitControls(this.camera, this.canvas);
+    this.controls.enableDamping = true;
+    this.controls.dampingFactor = 0.08;
+    this.controls.enablePan = true;
+    this.controls.screenSpacePanning = true;
+    this.controls.panSpeed = 1.15;
+    this.controls.minDistance = 1.8;
+    this.controls.maxDistance = 26.0;
+    this.controls.maxPolarAngle = Math.PI * 0.94;
+    this.controls.minPolarAngle = 0.10;
+    this.controls.target.set(-0.08, -2.05, 0.15);
+    this.setInteractionMode('orbit');
+  }
+
+  _initSharedSkeleton() {
+    this.limbPoseRoot = new THREE.Group();
+    this.scene.add(this.limbPoseRoot);
+
+    this.pelvisBuilt = buildPelvis(this.materials);
+    this.femurBuilt = buildFemur(this.materials);
+    this.patellaBuilt = buildPatella(this.materials);
+    this.tibiaBuilt = buildTibiaAndFibula(this.materials);
+
+    this.pelvisGroup = this.pelvisBuilt.group;
+    this.femurGroup = this.femurBuilt.group;
+    this.patellaGroup = this.patellaBuilt.group;
+    this.tibiaGroup = this.tibiaBuilt.group;
+
+    this.limbPoseRoot.add(this.pelvisGroup);
+    this.limbPoseRoot.add(this.femurGroup);
+    this.femurGroup.add(this.patellaGroup);
+    this.tibiaGroup.position.copy(this.femurBuilt.anchors.kneeCenter);
+    this.femurGroup.add(this.tibiaGroup);
+
+    this.femurProbeNodes = {
+      proxAnt: this._makeProbe(this.femurGroup, -0.03, -0.95, 0.24),
+      midAnt: this._makeProbe(this.femurGroup, -0.08, -2.35, 0.26),
+      distAnt: this._makeProbe(this.femurGroup, -0.11, -3.45, 0.21),
+      latTop: this._makeProbe(this.femurGroup, -0.48, -0.85, 0.0),
+      latMid: this._makeProbe(this.femurGroup, -0.48, -2.35, 0.05),
+      medTop: this._makeProbe(this.femurGroup, 0.14, -1.05, 0.05),
+      medMid: this._makeProbe(this.femurGroup, 0.14, -2.45, 0.06),
+      pouchAnchor: this._makeProbe(this.femurGroup, -0.12, -3.62, 0.24),
+      trochleaPulley: this._makeProbe(this.femurGroup, -0.12, -3.76, 0.36),
+      lesserTroch: this._makeProbe(this.femurGroup, -0.22, -0.58, -0.14),
+      // Posterior femoral probes for Hamstrings (BFsh linea aspera, posterior guides, popliteal fossa)
+      greaterTrochPost: this._makeProbe(this.femurGroup, -0.54, -0.35, -0.22),
+      proxPost: this._makeProbe(this.femurGroup, -0.20, -1.05, -0.24),
+      midPost: this._makeProbe(this.femurGroup, -0.18, -2.35, -0.24),
+      distPost: this._makeProbe(this.femurGroup, -0.15, -3.55, -0.26),
+      bfshTop: this._makeProbe(this.femurGroup, -0.40, -1.52, -0.10),
+      bfshMid: this._makeProbe(this.femurGroup, -0.34, -2.38, -0.09),
+      bfshLow: this._makeProbe(this.femurGroup, -0.31, -3.22, -0.14),
+      poplitealCenter: this._makeProbe(this.femurGroup, -0.12, -4.05, -0.28),
+      medCondylePost: this._makeProbe(this.femurGroup, 0.12, -4.05, -0.25),
+      latCondylePost: this._makeProbe(this.femurGroup, -0.36, -4.05, -0.24),
+    };
+
+    this.pelvisProbeNodes = {
+      aiis: this._makeProbe(this.pelvisGroup, 0.06, 0.42, 0.51),
+      acetabBack: this._makeProbe(this.pelvisGroup, -0.18, 0.25, -0.16),
+      acetabMid: this._makeProbe(this.pelvisGroup, -0.20, 0.30, 0.06),
+      acetabAnt: this._makeProbe(this.pelvisGroup, -0.08, 0.24, 0.24),
+      iliopsoasOrig: this._makeProbe(this.pelvisGroup, 0.42, 0.92, -0.02),
+      ischial: this._makeProbe(this.pelvisGroup, 0.45, -0.62, -0.24),
+      // Posterior hamstring dual-facet & sciatic notch probes
+      ischialConjoint: this._makeProbe(this.pelvisGroup, 0.47, -0.68, -0.32),
+      ischialSTMedial: this._makeProbe(this.pelvisGroup, 0.52, -0.67, -0.30),
+      ischialSM: this._makeProbe(this.pelvisGroup, 0.32, -0.53, -0.27),
+      sciaticNotch: this._makeProbe(this.pelvisGroup, -0.08, -0.20, -0.44),
+      gluteMaxOrig: this._makeProbe(this.pelvisGroup, 0.18, 0.82, -0.56),
+      adductorOrig: this._makeProbe(this.pelvisGroup, 0.62, -0.52, -0.06),
+    };
+
+    this.patellaProbes = {
+      sup: this._makeProbe(this.patellaGroup, 0, 0.21, 0.01),
+      ant: this._makeProbe(this.patellaGroup, 0, 0.02, 0.12),
+      apex: this._makeProbe(this.patellaGroup, 0, -0.26, 0.01),
+    };
+
+    this.tibiaProbes = {
+      tuberosity: this._makeProbe(this.tibiaGroup, 0.01, -0.55, 0.29),
+      pesAnserinus: this._makeProbe(this.tibiaGroup, 0.21, -0.58, 0.06),
+      pesAnserinusST: this._makeProbe(this.tibiaGroup, 0.22, -0.66, 0.09),
+      smDirect: this._makeProbe(this.tibiaGroup, 0.25, -0.26, -0.24),
+      smAnterior: this._makeProbe(this.tibiaGroup, 0.32, -0.31, 0.02),
+      smObliquePop: this._makeProbe(this.tibiaGroup, -0.04, -0.16, -0.27),
+      fibulaHead: this._makeProbe(this.tibiaGroup, -0.36, -0.40, -0.13),
+      fibulaApex: this._makeProbe(this.tibiaGroup, -0.38, -0.31, -0.16),
+      gastrocDist: this._makeProbe(this.tibiaGroup, 0.02, -3.20, -0.24),
+    };
+
+    this.rehabPosture = buildWholeBodyPostureLayer(this.materials);
+    this.pelvisGroup.add(this.rehabPosture.upperBodyGroup);
+    this.limbPoseRoot.add(this.rehabPosture.leftHipGroup);
+    this.tibiaGroup.add(this.rehabPosture.rightFootGroup);
+    this.tibiaGroup.add(this.rehabPosture.shinRollerMesh);
+    this.scene.add(this.rehabPosture.matGroup);
+    this.scene.add(this.rehabPosture.standingFloorGroup);
+    this.scene.add(this.rehabPosture.benchGroup);
+    this.scene.add(this.rehabPosture.supineMatGroup);
+    this.scene.add(this.rehabPosture.bandMesh);
+    this.scene.add(this.rehabPosture.bandAnchorMarker);
+    this.setRehabPostureVisible(false);
+  }
+
+  _makeProbe(parent, x, y, z) {
+    const obj = new THREE.Object3D();
+    obj.position.set(x, y, z);
+    parent.add(obj);
+    return obj;
+  }
+
+  mountRigPlugin(plugin) {
+    if (this.activeRig) {
+      this.activeRig.root.visible = false;
+    }
+    this.plugins.set(plugin.id, plugin);
+    this.activePlugin = plugin;
+
+    let rig = this.builtRigs.get(plugin.id);
+    if (!rig) {
+      rig = plugin.build(this.materials);
+      this.builtRigs.set(plugin.id, rig);
+      this.scene.add(rig.root);
+    }
+    this.activeRig = rig;
+    rig.root.visible = true;
+
+    this.cameraPresets = plugin.cameraPresets || {};
+    this.visualPresets = plugin.visualPresets || {};
+    this.state.selectedStructureId = null;
+    this.userHiddenIds.clear();
+    this.state.layers = { bones: true, ...(plugin.defaultLayers || {}) };
+    this.state.moduleState = { ...(plugin.defaultModuleState || {}) };
+
+    this._rebuildStructureRegistry();
+    this.setRehabPostureVisible(false);
+    const firstVisual = plugin.defaultVisualPreset || Object.keys(this.visualPresets)[0];
+    if (firstVisual) this.applyVisualPreset(firstVisual);
+    const firstCam = plugin.defaultCameraPreset || Object.keys(this.cameraPresets)[0];
+    if (firstCam) this.setCameraPreset(firstCam, true);
+    this.syncActiveRig();
+  }
+
+  _rebuildStructureRegistry() {
+    this.structureRegistry = {};
+    const reg = (id, meshes, materials, baseEmissive = []) => {
+      const matList = (materials || []).filter(Boolean);
+      this.structureRegistry[id] = {
+        id,
+        meshes,
+        materials: matList,
+        visible: true,
+        opacity: matList[0] ? matList[0].opacity : 1.0,
+        baseEmissive: matList.map((m, idx) =>
+          baseEmissive[idx] !== undefined
+            ? baseEmissive[idx]
+            : m.emissive
+            ? m.emissive.clone()
+            : null
+        ),
+        baseEmissiveInt: matList.map((m) => m.emissiveIntensity || 0),
+      };
+    };
+
+    // Shared skeletal landmarks
+    reg('pelvis', this.pelvisBuilt.parts.pelvis.meshes, this.pelvisBuilt.parts.pelvis.materials);
+    reg('aiis', this.pelvisBuilt.parts.aiis.meshes, this.pelvisBuilt.parts.aiis.materials);
+    reg('acetabularRim', this.pelvisBuilt.parts.acetabularRim.meshes, this.pelvisBuilt.parts.acetabularRim.materials);
+    reg('ischialTuberosity', this.pelvisBuilt.parts.ischialTuberosity.meshes, this.pelvisBuilt.parts.ischialTuberosity.materials);
+    reg('sacrotuberousLig', this.pelvisBuilt.parts.sacrotuberousLig.meshes, this.pelvisBuilt.parts.sacrotuberousLig.materials);
+    reg('femur', [this.femurGroup], [this.femurBuilt.material, ...this.femurBuilt.extraMaterials]);
+    reg('patella', [this.patellaGroup], [this.patellaBuilt.material]);
+    reg('tibia', this.tibiaBuilt.parts.tibia.meshes, this.tibiaBuilt.parts.tibia.materials);
+    reg('fibularHead', this.tibiaBuilt.parts.fibularHead.meshes, this.tibiaBuilt.parts.fibularHead.materials);
+
+    if (this.activePlugin?.registerStructures) {
+      this.activePlugin.registerStructures(this.activeRig, reg);
+    }
+  }
+
+  getBoneIds() {
+    return ['pelvis', 'aiis', 'acetabularRim', 'ischialTuberosity', 'sacrotuberousLig', 'femur', 'patella', 'tibia', 'fibularHead'];
+  }
+
+  setInteractionMode(mode) {
+    this.state.interactionMode = mode === 'pan' ? 'pan' : 'orbit';
+    if (this.state.interactionMode === 'pan') {
+      this.controls.mouseButtons = {
+        LEFT: THREE.MOUSE.PAN,
+        MIDDLE: THREE.MOUSE.DOLLY,
+        RIGHT: THREE.MOUSE.ROTATE,
+      };
+      this.controls.touches = {
+        ONE: THREE.TOUCH.PAN,
+        TWO: THREE.TOUCH.DOLLY_PAN,
+      };
+      this.canvas.style.cursor = 'move';
+    } else {
+      this.controls.mouseButtons = {
+        LEFT: THREE.MOUSE.ROTATE,
+        MIDDLE: THREE.MOUSE.DOLLY,
+        RIGHT: THREE.MOUSE.PAN,
+      };
+      this.controls.touches = {
+        ONE: THREE.TOUCH.ROTATE,
+        TWO: THREE.TOUCH.DOLLY_PAN,
+      };
+      this.canvas.style.cursor = 'grab';
+    }
+  }
+
+  resetView() {
+    const fallback = this.activePlugin?.defaultCameraPreset || Object.keys(this.cameraPresets)[0];
+    this.setCameraPreset(this.state.currentCameraPreset || fallback, false);
+  }
+
+  focusOnProbe(probeKey = 'midAnt', offsetVec = new THREE.Vector3(-4.4, 0.35, 2.4)) {
+    this.scene.updateMatrixWorld(true);
+    const node = this.femurProbeNodes[probeKey] || this.pelvisProbeNodes[probeKey] || this.tibiaProbes[probeKey];
+    if (!node) return;
+    const mid = this._worldPos(node);
+    const endPos = mid.clone().add(offsetVec);
+    this.cameraAnim = {
+      startPos: this.camera.position.clone(),
+      endPos,
+      startTarget: this.controls.target.clone(),
+      endTarget: mid,
+      progress: 0,
+      duration: 0.45,
+    };
+  }
+
+  setCameraPreset(presetName, instant = false) {
+    const p = this.cameraPresets[presetName] || Object.values(this.cameraPresets)[0];
+    if (!p) return;
+    this.state.currentCameraPreset = presetName;
+    if (instant) {
+      this.camera.position.set(...p.pos);
+      this.controls.target.set(...p.target);
+      this.controls.update();
+      this.cameraAnim = null;
+      return;
+    }
+    this.cameraAnim = {
+      startPos: this.camera.position.clone(),
+      endPos: new THREE.Vector3(...p.pos),
+      startTarget: this.controls.target.clone(),
+      endTarget: new THREE.Vector3(...p.target),
+      progress: 0,
+      duration: 0.45,
+    };
+  }
+
+  applyVisualPreset(presetKey) {
+    const preset = this.visualPresets[presetKey];
+    if (!preset) return;
+    this.userHiddenIds.clear();
+    this.setBoneOpacity(preset.boneOpacity ?? 0.85);
+    if (this.activePlugin?.applyVisualPresetExtras) {
+      this.activePlugin.applyVisualPresetExtras(this, preset);
+    }
+    for (const [k, v] of Object.entries(preset.layers || {})) {
+      this.setLayerVisibility(k, v);
+    }
+  }
+
+  setLayerVisibility(key, visible) {
+    const vis = Boolean(visible);
+    this.state.layers[key] = vis;
+    if (key === 'bones') {
+      this.getBoneIds().forEach((id) => this.setStructureVisible(id, vis, false));
+      return;
+    }
+    if (this.activePlugin?.setLayerVisibility) {
+      const handled = this.activePlugin.setLayerVisibility(this, key, vis);
+      if (handled) return;
+    }
+    if (this.structureRegistry[key]) {
+      this.setStructureVisible(key, vis, false);
+    } else if (this.activeRig?.layers?.[key]) {
+      this.activeRig.layers[key].visible = vis;
+    }
+  }
+
+  setBoneOpacity(val) {
+    const op = Math.max(0.12, Math.min(1.0, Number(val)));
+    this.state.boneOpacity = op;
+    this.getBoneIds().forEach((id) => {
+      const entry = this.structureRegistry[id];
+      if (!entry) return;
+      entry.opacity = op;
+      entry.materials.forEach((m) => {
+        if (m === this.pelvisBuilt?.parts?.pelvis?.materials?.[1]) return;
+        m.opacity = op;
+        m.transparent = op < 0.99;
+        if ('depthWrite' in m) m.depthWrite = op >= 0.85;
+      });
+    });
+  }
+
+  setStructureVisible(id, visible, fromUser = false) {
+    const entry = this.structureRegistry[id];
+    if (!entry) return;
+    entry.visible = Boolean(visible);
+    if (fromUser) {
+      if (!entry.visible) this.userHiddenIds.add(id);
+      else this.userHiddenIds.delete(id);
+    }
+    if (id === 'femur') {
+      this.femurGroup.children.forEach((ch) => {
+        if (ch !== this.patellaGroup && ch !== this.tibiaGroup) ch.visible = entry.visible;
+      });
+    } else if (id === 'tibia') {
+      this.tibiaBuilt.parts.tibia.meshes.forEach((m) => {
+        m.visible = entry.visible;
+      });
+    } else {
+      entry.meshes.forEach((m) => {
+        m.visible = entry.visible;
+      });
+    }
+    if (this.activePlugin?.onStructureVisibilityChanged) {
+      this.activePlugin.onStructureVisibilityChanged(this, id, entry.visible);
+    }
+    if (this.state.layers[id] !== undefined) {
+      this.state.layers[id] = entry.visible;
+    }
+  }
+
+  setStructureOpacity(id, opacityVal, fromUser = false) {
+    const entry = this.structureRegistry[id];
+    if (!entry) return;
+    const op = Math.max(0.0, Math.min(1.0, Number(opacityVal)));
+    entry.opacity = op;
+    entry.materials.forEach((mat) => {
+      mat.opacity = op;
+      mat.transparent = op < 0.99;
+      if ('depthWrite' in mat) mat.depthWrite = op > 0.84;
+    });
+    if (op <= 0.02) {
+      this.setStructureVisible(id, false, fromUser);
+    } else if (!entry.visible) {
+      this.setStructureVisible(id, true, fromUser);
+    }
+  }
+
+  getStructureState(id) {
+    const entry = this.structureRegistry[id];
+    if (!entry) return { visible: true, opacity: 1.0 };
+    return { visible: entry.visible, opacity: entry.opacity };
+  }
+
+  getHiddenStructureIds() {
+    return Array.from(this.userHiddenIds);
+  }
+
+  isolateStructure(id) {
+    this.userHiddenIds.clear();
+    Object.keys(this.structureRegistry).forEach((k) => {
+      const keep = k === id;
+      this.setStructureVisible(k, keep, true);
+      if (keep) this.setStructureOpacity(k, 1.0, true);
+    });
+  }
+
+  restoreAllStructures(presetKey) {
+    this.userHiddenIds.clear();
+    Object.keys(this.structureRegistry).forEach((k) => {
+      this.setStructureOpacity(k, 1.0, false);
+      this.setStructureVisible(k, true, false);
+    });
+    const pk = presetKey || this.activePlugin?.defaultVisualPreset;
+    if (pk) this.applyVisualPreset(pk);
+  }
+
+  setSelectedStructure(id) {
+    if (this.state.selectedStructureId && this.structureRegistry[this.state.selectedStructureId]) {
+      const prev = this.structureRegistry[this.state.selectedStructureId];
+      prev.materials.forEach((m, idx) => {
+        if (m.emissive && prev.baseEmissive[idx]) {
+          m.emissive.copy(prev.baseEmissive[idx]);
+          m.emissiveIntensity = prev.baseEmissiveInt[idx];
+        }
+      });
+    }
+    this.state.selectedStructureId = id || null;
+    if (id && this.structureRegistry[id]) {
+      const cur = this.structureRegistry[id];
+      cur.materials.forEach((m) => {
+        if (m.emissive) {
+          m.emissive.setHex(0x0284c7);
+          m.emissiveIntensity = 0.42;
+        }
+      });
+    }
+  }
+
+  setModuleState(patch) {
+    Object.assign(this.state.moduleState, patch);
+  }
+
+  setRehabPostureVisible(visible) {
+    const show = Boolean(visible);
+    this.state.rehabPostureVisible = show;
+    const rp = this.rehabPosture;
+    if (rp) {
+      rp.upperBodyGroup.visible = show;
+      rp.leftHipGroup.visible = show;
+      rp.rightFootGroup.visible = show;
+      const mode = this.state.poseExtra?.propMode || 'mat';
+      rp.matGroup.visible = show && (mode === 'mat' || mode === 'nordicMat');
+      rp.nordicAnklePad.visible = show && mode === 'nordicMat';
+      rp.benchGroup.visible = show && mode === 'bench';
+      rp.shinRollerMesh.visible = show && mode === 'bench';
+      const isStand =
+        mode === 'floor' ||
+        mode === 'splitFloor' ||
+        mode === 'gliderFloor' ||
+        mode === 'standingBandRear' ||
+        mode === 'standingBandFloor';
+      rp.standingFloorGroup.visible = show && isStand;
+      rp.splitSupportProp.visible = show && mode === 'splitFloor';
+      rp.gliderDiscMesh.visible = show && mode === 'gliderFloor';
+      const isSupine = mode === 'supineMat' || mode === 'bridgeMat';
+      rp.supineMatGroup.visible = show && isSupine;
+      rp.bridgeBoxMesh.visible = show && mode === 'bridgeMat';
+      const hasBand = mode === 'standingBandRear' || mode === 'standingBandFloor';
+      rp.bandMesh.visible = show && hasBand;
+      rp.bandAnchorMarker.visible = show && hasBand;
+    }
+    if (this.floorRing) {
+      this.floorRing.visible = !show;
+    }
+  }
+
+  updatePose(pose, poseExtra = { bodyLeanDeg: 0, verticalLift: 0 }, moduleStatePatch = null) {
+    this.state.pose = pose || this.state.pose;
+    this.state.poseExtra = poseExtra || { bodyLeanDeg: 0, verticalLift: 0 };
+    if (moduleStatePatch) Object.assign(this.state.moduleState, moduleStatePatch);
+
+    const { hipFlexDeg = 0, kneeFlexDeg = 5, pelvicTiltDeg = 0 } = this.state.pose;
+    const bodyLeanDeg = this.state.poseExtra.bodyLeanDeg || 0;
+    const leftHipDeg = this.state.poseExtra.leftHipFlexDeg ?? hipFlexDeg;
+    const leftKneeDeg = this.state.poseExtra.leftKneeFlexDeg ?? kneeFlexDeg;
+
+    this.limbPoseRoot.rotation.x = bodyLeanDeg * DEG2RAD;
+    this.limbPoseRoot.position.set(0, this.state.poseExtra.verticalLift || 0, this.state.poseExtra.offsetZ || 0);
+
+    this.pelvisGroup.rotation.x = pelvicTiltDeg * DEG2RAD;
+    this.femurGroup.rotation.x = -hipFlexDeg * DEG2RAD;
+    this.tibiaGroup.rotation.x = kneeFlexDeg * DEG2RAD;
+
+    const rp = this.rehabPosture;
+    if (rp) {
+      rp.leftHipGroup.rotation.x = -leftHipDeg * DEG2RAD;
+      rp.leftShinGroup.rotation.x = leftKneeDeg * DEG2RAD;
+
+      if (this.state.poseExtra.kneelingFeet) {
+        rp.leftFootPivot.rotation.x = Math.PI / 2 - 0.16;
+        rp.rightFootPivot.rotation.x = Math.PI / 2 - 0.16;
+      } else if (this.state.poseExtra.pinRightFootToFloor) {
+        const rightShinPitch = bodyLeanDeg - hipFlexDeg + kneeFlexDeg;
+        rp.rightFootPivot.rotation.x = -rightShinPitch * DEG2RAD;
+        const leftShinPitch = bodyLeanDeg - leftHipDeg + leftKneeDeg;
+        rp.leftFootPivot.rotation.x = -leftShinPitch * DEG2RAD;
+      } else if (this.state.poseExtra.pinLeftFootToFloor) {
+        const worldLeftShinPitchDeg = bodyLeanDeg - leftHipDeg + leftKneeDeg;
+        rp.leftFootPivot.rotation.x = -worldLeftShinPitchDeg * DEG2RAD;
+        rp.rightFootPivot.rotation.x = 0;
+      } else if (this.state.poseExtra.pinHeelOnBridgeBox) {
+        rp.rightFootPivot.rotation.x = -0.35;
+        rp.leftFootPivot.rotation.x = -0.35;
+      } else {
+        rp.leftFootPivot.rotation.x = 0;
+        rp.rightFootPivot.rotation.x = 0;
+      }
+
+      if (this.state.poseExtra.propMode === 'bench') {
+        rp.backrestPivot.rotation.x = (this.state.poseExtra.backrestLeanDeg ?? bodyLeanDeg) * DEG2RAD;
+      }
+      if (this.state.poseExtra.propMode === 'gliderFloor') {
+        this.limbPoseRoot.updateMatrixWorld(true);
+        const lFootW = rp.leftFootSoleProbe.getWorldPosition(new THREE.Vector3());
+        rp.gliderDiscMesh.position.set(2.04, -7.97, lFootW.z);
+      }
+    }
+
+    // Constant-length patellar trochlear kinematics
+    const patPose = solvePatellarTrochlearPose(kneeFlexDeg);
+    this.patellaGroup.position.copy(patPose.pos);
+    this.patellaGroup.rotation.x = patPose.rotX;
+
+    // Closed-chain world pinning
+    if (this.state.poseExtra.pinKneeToGround) {
+      this.limbPoseRoot.updateMatrixWorld(true);
+      const kneeWorld = this.tibiaGroup.getWorldPosition(new THREE.Vector3());
+      const targetY = this.state.poseExtra.groundKneeY ?? -4.25;
+      const targetZ = this.state.poseExtra.groundKneeZ ?? 0.02;
+      this.limbPoseRoot.position.y += targetY - kneeWorld.y;
+      this.limbPoseRoot.position.z += targetZ - kneeWorld.z;
+    } else if (this.state.poseExtra.pinRightFootToFloor && rp) {
+      this.limbPoseRoot.updateMatrixWorld(true);
+      const soleWorld = rp.rightFootSoleProbe.getWorldPosition(new THREE.Vector3());
+      this.limbPoseRoot.position.y += (this.state.poseExtra.floorY ?? -8.0) - soleWorld.y;
+      if (this.state.poseExtra.pinRightFootZ !== undefined) {
+        this.limbPoseRoot.position.z += this.state.poseExtra.pinRightFootZ - soleWorld.z;
+      }
+    } else if (this.state.poseExtra.pinLeftFootToFloor && rp) {
+      this.limbPoseRoot.updateMatrixWorld(true);
+      const soleWorld = rp.leftFootSoleProbe.getWorldPosition(new THREE.Vector3());
+      this.limbPoseRoot.position.y += (this.state.poseExtra.floorY ?? -8.0) - soleWorld.y;
+    } else if (this.state.poseExtra.pinPelvisSupine) {
+      this.limbPoseRoot.position.set(0, -0.35, 0.0);
+    } else if (this.state.poseExtra.pinHeelOnBridgeBox && rp) {
+      this.limbPoseRoot.updateMatrixWorld(true);
+      const heelWorld = rp.rightFootSoleProbe.getWorldPosition(new THREE.Vector3());
+      const targetY = this.state.poseExtra.bridgeBoxTopY ?? 0.56;
+      const targetZ = this.state.poseExtra.bridgeBoxZ ?? 6.25;
+      this.limbPoseRoot.position.y += targetY - heelWorld.y;
+      this.limbPoseRoot.position.z += targetZ - heelWorld.z;
+    }
+
+    this.scene.updateMatrixWorld(true);
+
+    if (rp && this.state.rehabPostureVisible) {
+      this.setRehabPostureVisible(true);
+      const mode = this.state.poseExtra.propMode || 'mat';
+      if (mode === 'standingBandRear' || mode === 'standingBandFloor') {
+        const startPt =
+          mode === 'standingBandRear'
+            ? new THREE.Vector3(-0.02, -7.25, -3.65)
+            : new THREE.Vector3(-0.02, -7.94, -0.35);
+        const endPt = this._worldPos(rp.rightAnkleProbe);
+        const diff = endPt.clone().sub(startPt);
+        const len = Math.max(0.05, diff.length());
+        rp.bandAnchorMarker.position.copy(startPt);
+        rp.bandMesh.position.copy(startPt).addScaledVector(diff, 0.5);
+        rp.bandMesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), diff.normalize());
+        rp.bandMesh.scale.set(1, len, 1);
+      }
+      if (mode === 'gliderFloor') {
+        const lFootW = rp.leftFootSoleProbe.getWorldPosition(new THREE.Vector3());
+        rp.gliderDiscMesh.position.set(2.04, -7.97, lFootW.z);
+      }
+    }
+
+    this.syncActiveRig();
+  }
+
+  getWorldAnchors() {
+    const femurWorldQuat = this.femurGroup.getWorldQuaternion(new THREE.Quaternion());
+    return {
+      // Pelvis anterior & posterior
+      aiisWorld: this._worldPos(this.pelvisProbeNodes.aiis),
+      acetabBackWorld: this._worldPos(this.pelvisProbeNodes.acetabBack),
+      acetabMidWorld: this._worldPos(this.pelvisProbeNodes.acetabMid),
+      acetabAntWorld: this._worldPos(this.pelvisProbeNodes.acetabAnt),
+      iliopsoasOrigWorld: this._worldPos(this.pelvisProbeNodes.iliopsoasOrig),
+      ischialWorld: this._worldPos(this.pelvisProbeNodes.ischial),
+      ischialConjointWorld: this._worldPos(this.pelvisProbeNodes.ischialConjoint),
+      ischialSTMedialWorld: this._worldPos(this.pelvisProbeNodes.ischialSTMedial),
+      ischialSMWorld: this._worldPos(this.pelvisProbeNodes.ischialSM),
+      sciaticNotchWorld: this._worldPos(this.pelvisProbeNodes.sciaticNotch),
+      gluteMaxOrigWorld: this._worldPos(this.pelvisProbeNodes.gluteMaxOrig),
+      adductorOrigWorld: this._worldPos(this.pelvisProbeNodes.adductorOrig),
+      // Patella
+      patellaSupWorld: this._worldPos(this.patellaProbes.sup),
+      patellaAntWorld: this._worldPos(this.patellaProbes.ant),
+      patellaApexWorld: this._worldPos(this.patellaProbes.apex),
+      // Tibia & Fibula
+      tibialTuberosityWorld: this._worldPos(this.tibiaProbes.tuberosity),
+      pesAnserinusWorld: this._worldPos(this.tibiaProbes.pesAnserinus),
+      pesAnserinusSTWorld: this._worldPos(this.tibiaProbes.pesAnserinusST),
+      smDirectWorld: this._worldPos(this.tibiaProbes.smDirect),
+      smAnteriorWorld: this._worldPos(this.tibiaProbes.smAnterior),
+      smObliquePopWorld: this._worldPos(this.tibiaProbes.smObliquePop),
+      fibulaHeadWorld: this._worldPos(this.tibiaProbes.fibulaHead),
+      fibulaHeadApexWorld: this._worldPos(this.tibiaProbes.fibulaApex),
+      gastrocDistWorld: this._worldPos(this.tibiaProbes.gastrocDist),
+      // Femur anterior & posterior
+      trochleaPulleyWorld: this._worldPos(this.femurProbeNodes.trochleaPulley),
+      femurProximalAntWorld: this._worldPos(this.femurProbeNodes.proxAnt),
+      femurMidAntWorld: this._worldPos(this.femurProbeNodes.midAnt),
+      femurDistalAntWorld: this._worldPos(this.femurProbeNodes.distAnt),
+      femurLateralWorld: {
+        top: this._worldPos(this.femurProbeNodes.latTop),
+        mid: this._worldPos(this.femurProbeNodes.latMid),
+      },
+      femurMedialWorld: {
+        top: this._worldPos(this.femurProbeNodes.medTop),
+        mid: this._worldPos(this.femurProbeNodes.medMid),
+      },
+      lesserTrochWorld: this._worldPos(this.femurProbeNodes.lesserTroch),
+      greaterTrochPostWorld: this._worldPos(this.femurProbeNodes.greaterTrochPost),
+      femurProxPostWorld: this._worldPos(this.femurProbeNodes.proxPost),
+      femurMidPostWorld: this._worldPos(this.femurProbeNodes.midPost),
+      femurDistPostWorld: this._worldPos(this.femurProbeNodes.distPost),
+      bfshTopWorld: this._worldPos(this.femurProbeNodes.bfshTop),
+      bfshMidWorld: this._worldPos(this.femurProbeNodes.bfshMid),
+      bfshLowWorld: this._worldPos(this.femurProbeNodes.bfshLow),
+      poplitealCenterWorld: this._worldPos(this.femurProbeNodes.poplitealCenter),
+      medCondylePostWorld: this._worldPos(this.femurProbeNodes.medCondylePost),
+      latCondylePostWorld: this._worldPos(this.femurProbeNodes.latCondylePost),
+      pouchPosWorld: this._worldPos(this.femurProbeNodes.pouchAnchor),
+      pouchQuatWorld: femurWorldQuat,
+      thighMedialAxisWorld: new THREE.Vector3(1, 0, 0).applyQuaternion(femurWorldQuat),
+      thighAnteriorAxisWorld: new THREE.Vector3(0, 0, 1).applyQuaternion(femurWorldQuat),
+    };
+  }
+
+  syncActiveRig() {
+    if (!this.activePlugin || !this.activeRig) return;
+    this.activePlugin.update(this.activeRig, this.getWorldAnchors(), {
+      ...this.state.moduleState,
+      pose: this.state.pose,
+      animTimeSec: this.animTimeSec,
+    });
+  }
+
+  _initInteraction() {
+    this.raycaster = new THREE.Raycaster();
+    this.pointerDownPos = new THREE.Vector2();
+
+    this.canvas.addEventListener('pointerdown', (e) => {
+      this.pointerDownPos.set(e.clientX, e.clientY);
+    });
+
+    this.canvas.addEventListener('pointerup', (e) => {
+      const dx = e.clientX - this.pointerDownPos.x;
+      const dy = e.clientY - this.pointerDownPos.y;
+      if (Math.hypot(dx, dy) > 6) return;
+
+      const rect = this.canvas.getBoundingClientRect();
+      const ndc = new THREE.Vector2(
+        ((e.clientX - rect.left) / rect.width) * 2 - 1,
+        -((e.clientY - rect.top) / rect.height) * 2 + 1
+      );
+      this.raycaster.setFromCamera(ndc, this.camera);
+
+      const targets = [];
+      this.scene.traverse((obj) => {
+        if (obj.isMesh && obj.visible && this._isHierarchyVisible(obj) && obj.userData.anatomyId) {
+          targets.push(obj);
+        }
+      });
+      const hits = this.raycaster.intersectObjects(targets, false);
+      if (hits.length > 0) {
+        const hitId = hits[0].object.userData.anatomyId;
+        if (hitId) {
+          this.setSelectedStructure(hitId);
+          this.onSelectAnatomy(hitId);
+        }
+      }
+    });
+  }
+
+  _isHierarchyVisible(obj) {
+    let cur = obj;
+    while (cur) {
+      if (!cur.visible) return false;
+      cur = cur.parent;
+    }
+    return true;
+  }
+
+  _worldPos(obj) {
+    return obj.getWorldPosition(new THREE.Vector3());
+  }
+
+  resize() {
+    const parent = this.canvas.parentElement;
+    if (!parent) return;
+    const w = Math.max(240, parent.clientWidth);
+    const h = Math.max(220, parent.clientHeight);
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+    this.renderer.setSize(w, h, false);
+  }
+
+  _startLoop() {
+    const tick = () => {
+      if (this.disposed) return;
+      requestAnimationFrame(tick);
+      const dt = Math.min(0.05, this.clock.getDelta());
+      this.animTimeSec += dt;
+
+      if (this.cameraAnim) {
+        this.cameraAnim.progress += dt / this.cameraAnim.duration;
+        const t = Math.min(1, this.cameraAnim.progress);
+        const ease = 1 - Math.pow(1 - t, 3);
+        this.camera.position.lerpVectors(this.cameraAnim.startPos, this.cameraAnim.endPos, ease);
+        this.controls.target.lerpVectors(this.cameraAnim.startTarget, this.cameraAnim.endTarget, ease);
+        if (t >= 1) this.cameraAnim = null;
+      }
+
+      if (this.activePlugin?.needsContinuousSync && this.activePlugin.needsContinuousSync(this)) {
+        this.syncActiveRig();
+      }
+
+      this.controls.update();
+      this.renderer.render(this.scene, this.camera);
+    };
+    requestAnimationFrame(tick);
+  }
+
+  dispose() {
+    this.disposed = true;
+    this.controls.dispose();
+    this.renderer.dispose();
+  }
+}

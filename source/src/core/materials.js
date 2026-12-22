@@ -1,0 +1,532 @@
+/**
+ * core/materials.js
+ * Shared procedural anatomical CanvasTextures and PBR/Standard materials
+ * supporting both Rectus Femoris and Hamstring (plus extensible lower-limb) 3D rigs.
+ */
+import * as THREE from 'three';
+
+function createAnatomicalTextures() {
+  if (typeof document === 'undefined') {
+    return {
+      proximalApoMap: null,
+      proximalApoAlpha: null,
+      posteriorUApoMap: null,
+      posteriorUApoAlpha: null,
+      muscleMap: null,
+      muscleMapWarm: null,
+      muscleMapDeep: null,
+      muscleMapRose: null,
+    };
+  }
+
+  const makeCanvas = (w = 256, h = 256) => {
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    return c;
+  };
+
+  // 1. Proximal Anterior Aponeurosis: opaque at v=0, feathering into muscle at v=1
+  const pMapC = makeCanvas();
+  const pMapCtx = pMapC.getContext('2d');
+  const pGrad = pMapCtx.createLinearGradient(0, 0, 0, 256);
+  pGrad.addColorStop(0.0, '#f4efe2');
+  pGrad.addColorStop(0.45, '#e8e4dc');
+  pGrad.addColorStop(1.0, '#d28688');
+  pMapCtx.fillStyle = pGrad;
+  pMapCtx.fillRect(0, 0, 256, 256);
+  for (let x = 0; x < 256; x += 4) {
+    pMapCtx.fillStyle = x % 8 === 0 ? 'rgba(255,255,255,0.16)' : 'rgba(180,195,215,0.12)';
+    pMapCtx.fillRect(x, 0, 2, 256);
+  }
+
+  const pAlphaC = makeCanvas();
+  const pAlphaCtx = pAlphaC.getContext('2d');
+  pAlphaCtx.fillStyle = '#000000';
+  pAlphaCtx.fillRect(0, 0, 256, 256);
+  for (let x = 0; x < 256; x++) {
+    const u = x / 255;
+    const reach =
+      0.52 +
+      0.24 * Math.sin(u * Math.PI * 5.0) +
+      0.12 * Math.cos(u * Math.PI * 13.0) +
+      0.08 * Math.sin(u * Math.PI * 23.0);
+    const edgeFade = Math.sin(u * Math.PI);
+    const g = pAlphaCtx.createLinearGradient(0, 0, 0, Math.max(24, reach * 256));
+    const peak = Math.round(255 * Math.min(1, 0.35 + edgeFade * 0.65));
+    g.addColorStop(0.0, `rgb(${peak},${peak},${peak})`);
+    g.addColorStop(0.32, `rgb(${Math.round(peak * 0.9)},${Math.round(peak * 0.9)},${Math.round(peak * 0.9)})`);
+    g.addColorStop(0.76, `rgb(${Math.round(peak * 0.38)},${Math.round(peak * 0.38)},${Math.round(peak * 0.38)})`);
+    g.addColorStop(1.0, 'rgb(0,0,0)');
+    pAlphaCtx.fillStyle = g;
+    pAlphaCtx.fillRect(x, 0, 1, 256);
+  }
+
+  // 2. Distal Posterior U-Shaped Aponeurosis
+  const uMapC = makeCanvas();
+  const uMapCtx = uMapC.getContext('2d');
+  const uGrad = uMapCtx.createLinearGradient(0, 0, 0, 256);
+  uGrad.addColorStop(0.0, '#d8a6a8');
+  uGrad.addColorStop(0.45, '#e8ecf2');
+  uGrad.addColorStop(1.0, '#f4efe2');
+  uMapCtx.fillStyle = uGrad;
+  uMapCtx.fillRect(0, 0, 256, 256);
+  for (let x = 0; x < 256; x += 4) {
+    uMapCtx.fillStyle = x % 8 === 0 ? 'rgba(255,255,255,0.18)' : 'rgba(148,163,184,0.12)';
+    uMapCtx.fillRect(x, 0, 2, 256);
+  }
+
+  const uAlphaC = makeCanvas();
+  const uAlphaCtx = uAlphaC.getContext('2d');
+  uAlphaCtx.fillStyle = '#000000';
+  uAlphaCtx.fillRect(0, 0, 256, 256);
+  for (let x = 0; x < 256; x++) {
+    const u = x / 255;
+    const startFrac =
+      0.10 +
+      0.16 * Math.cos(u * Math.PI * 4.0) +
+      0.08 * Math.sin(u * Math.PI * 11.0);
+    const g = uAlphaCtx.createLinearGradient(0, startFrac * 256, 0, 256);
+    g.addColorStop(0.0, 'rgb(0,0,0)');
+    g.addColorStop(0.30, 'rgb(120,120,120)');
+    g.addColorStop(0.65, 'rgb(225,225,225)');
+    g.addColorStop(1.0, 'rgb(255,255,255)');
+    uAlphaCtx.fillStyle = g;
+    uAlphaCtx.fillRect(x, 0, 1, 256);
+  }
+
+  const buildMuscleMap = (cMid1, cMid2, cEdge) => {
+    const c = makeCanvas();
+    const ctx = c.getContext('2d');
+    const grad = ctx.createLinearGradient(0, 0, 0, 256);
+    grad.addColorStop(0.0, '#eadfd6');
+    grad.addColorStop(0.11, cEdge);
+    grad.addColorStop(0.24, cMid1);
+    grad.addColorStop(0.72, cMid2);
+    grad.addColorStop(0.86, cEdge);
+    grad.addColorStop(1.0, '#f2ece0');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 256, 256);
+    for (let y = 0; y < 256; y += 3) {
+      ctx.fillStyle = y % 6 === 0 ? 'rgba(255,235,235,0.06)' : 'rgba(70,10,14,0.08)';
+      ctx.fillRect(0, y, 256, 1);
+    }
+    return c;
+  };
+
+  const mC = buildMuscleMap('#c4454c', '#be3f46', '#d47074');
+  const mWarm = buildMuscleMap('#cf4f47', '#b83c36', '#de817a');
+  const mDeep = buildMuscleMap('#a8324a', '#91263d', '#c7697b');
+  const mRose = buildMuscleMap('#c9516d', '#b33d5a', '#df8599');
+
+  const wrapTex = (canvas, isColor = true) => {
+    const t = new THREE.CanvasTexture(canvas);
+    t.wrapS = THREE.ClampToEdgeWrapping;
+    t.wrapT = THREE.ClampToEdgeWrapping;
+    if (isColor) t.colorSpace = THREE.SRGBColorSpace;
+    t.needsUpdate = true;
+    return t;
+  };
+
+  return {
+    proximalApoMap: wrapTex(pMapC, true),
+    proximalApoAlpha: wrapTex(pAlphaC, false),
+    posteriorUApoMap: wrapTex(uMapC, true),
+    posteriorUApoAlpha: wrapTex(uAlphaC, false),
+    muscleMap: wrapTex(mC, true),
+    muscleMapWarm: wrapTex(mWarm, true),
+    muscleMapDeep: wrapTex(mDeep, true),
+    muscleMapRose: wrapTex(mRose, true),
+  };
+}
+
+export function createMaterials() {
+  const tex = createAnatomicalTextures();
+
+  return {
+    bone: new THREE.MeshStandardMaterial({
+      color: 0xeae1cf,
+      roughness: 0.54,
+      metalness: 0.04,
+      transparent: true,
+      opacity: 1.0,
+    }),
+    boneFacet: new THREE.MeshStandardMaterial({
+      color: 0xd9cbb1,
+      emissive: 0x334155,
+      emissiveIntensity: 0.08,
+      roughness: 0.48,
+      metalness: 0.05,
+      transparent: true,
+      opacity: 1.0,
+    }),
+    boneGhost: new THREE.MeshStandardMaterial({
+      color: 0xcbd5e1,
+      roughness: 0.65,
+      metalness: 0.02,
+      transparent: true,
+      opacity: 0.16,
+      depthWrite: false,
+    }),
+    cartilage: new THREE.MeshStandardMaterial({
+      color: 0x7dd3fc,
+      roughness: 0.32,
+      metalness: 0.05,
+      transparent: true,
+      opacity: 0.58,
+      depthWrite: false,
+    }),
+    ligament: new THREE.MeshStandardMaterial({
+      color: 0xe7dec8,
+      emissive: 0x1e293b,
+      emissiveIntensity: 0.10,
+      roughness: 0.44,
+      metalness: 0.04,
+      transparent: true,
+      opacity: 0.88,
+      side: THREE.DoubleSide,
+    }),
+    tendonBright: new THREE.MeshStandardMaterial({
+      color: 0xf4efe2,
+      emissive: 0x1e293b,
+      emissiveIntensity: 0.14,
+      roughness: 0.36,
+      metalness: 0.05,
+      transparent: true,
+      opacity: 1.0,
+      side: THREE.DoubleSide,
+    }),
+    tendonSilver: new THREE.MeshStandardMaterial({
+      color: 0xe2e8f0,
+      emissive: 0x0284c7,
+      emissiveIntensity: 0.14,
+      roughness: 0.32,
+      metalness: 0.08,
+      transparent: true,
+      opacity: 0.96,
+      side: THREE.DoubleSide,
+    }),
+    centralTendon: new THREE.MeshStandardMaterial({
+      color: 0xfef3c7,
+      emissive: 0xd97706,
+      emissiveIntensity: 0.28,
+      roughness: 0.28,
+      metalness: 0.08,
+      transparent: true,
+      opacity: 1.0,
+      side: THREE.DoubleSide,
+    }),
+    aponeurosisSheet: new THREE.MeshStandardMaterial({
+      color: 0xf4efe4,
+      map: tex.proximalApoMap,
+      alphaMap: tex.proximalApoAlpha,
+      emissive: 0x38bdf8,
+      emissiveIntensity: 0.08,
+      roughness: 0.35,
+      metalness: 0.06,
+      transparent: true,
+      opacity: 0.94,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    }),
+    posteriorUAponeurosis: new THREE.MeshStandardMaterial({
+      color: 0xf0f4f8,
+      map: tex.posteriorUApoMap,
+      alphaMap: tex.posteriorUApoAlpha,
+      emissive: 0x0ea5e9,
+      emissiveIntensity: 0.10,
+      roughness: 0.33,
+      metalness: 0.06,
+      transparent: true,
+      opacity: 0.94,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    }),
+    outerMuscle: new THREE.MeshPhysicalMaterial({
+      color: 0xffffff,
+      map: tex.muscleMap,
+      emissive: 0x3b0a0e,
+      emissiveIntensity: 0.18,
+      roughness: 0.45,
+      metalness: 0.02,
+      clearcoat: 0.14,
+      clearcoatRoughness: 0.52,
+      transparent: true,
+      opacity: 0.44,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    }),
+    hamBflhMuscle: new THREE.MeshPhysicalMaterial({
+      color: 0xffffff,
+      map: tex.muscleMapWarm,
+      emissive: 0x450a0a,
+      emissiveIntensity: 0.20,
+      roughness: 0.44,
+      metalness: 0.02,
+      clearcoat: 0.14,
+      clearcoatRoughness: 0.50,
+      transparent: true,
+      opacity: 0.88,
+      side: THREE.DoubleSide,
+    }),
+    hamBfshMuscle: new THREE.MeshPhysicalMaterial({
+      color: 0xffffff,
+      map: tex.muscleMapDeep,
+      emissive: 0x3b0764,
+      emissiveIntensity: 0.20,
+      roughness: 0.46,
+      metalness: 0.02,
+      clearcoat: 0.12,
+      clearcoatRoughness: 0.54,
+      transparent: true,
+      opacity: 0.90,
+      side: THREE.DoubleSide,
+    }),
+    hamStMuscle: new THREE.MeshPhysicalMaterial({
+      color: 0xffffff,
+      map: tex.muscleMapRose,
+      emissive: 0x500724,
+      emissiveIntensity: 0.18,
+      roughness: 0.44,
+      metalness: 0.02,
+      clearcoat: 0.14,
+      clearcoatRoughness: 0.52,
+      transparent: true,
+      opacity: 0.88,
+      side: THREE.DoubleSide,
+    }),
+    hamSmMuscle: new THREE.MeshPhysicalMaterial({
+      color: 0xffffff,
+      map: tex.muscleMap,
+      emissive: 0x4c1d18,
+      emissiveIntensity: 0.22,
+      roughness: 0.46,
+      metalness: 0.02,
+      clearcoat: 0.12,
+      clearcoatRoughness: 0.54,
+      transparent: true,
+      opacity: 0.90,
+      side: THREE.DoubleSide,
+    }),
+    sciaticNerve: new THREE.MeshStandardMaterial({
+      color: 0xfde047,
+      emissive: 0xca8a04,
+      emissiveIntensity: 0.34,
+      roughness: 0.34,
+      metalness: 0.04,
+      transparent: true,
+      opacity: 0.96,
+      side: THREE.DoubleSide,
+    }),
+    tJunctionHighlight: new THREE.MeshStandardMaterial({
+      color: 0xc084fc,
+      emissive: 0x7e22ce,
+      emissiveIntensity: 0.32,
+      roughness: 0.30,
+      metalness: 0.08,
+      transparent: true,
+      opacity: 0.95,
+      side: THREE.DoubleSide,
+    }),
+    outerFiber: new THREE.MeshStandardMaterial({
+      color: 0xe05a60,
+      emissive: 0x450a0a,
+      emissiveIntensity: 0.18,
+      roughness: 0.45,
+      transparent: true,
+      opacity: 0.85,
+    }),
+    innerMuscle: new THREE.MeshStandardMaterial({
+      color: 0x991b22,
+      emissive: 0x450a0a,
+      emissiveIntensity: 0.28,
+      roughness: 0.42,
+      transparent: true,
+      opacity: 0.78,
+      side: THREE.DoubleSide,
+    }),
+    innerFiber: new THREE.MeshStandardMaterial({
+      color: 0xf472b6,
+      emissive: 0x831843,
+      emissiveIntensity: 0.28,
+      roughness: 0.38,
+      transparent: true,
+      opacity: 1.0,
+    }),
+    deepQuad: new THREE.MeshStandardMaterial({
+      color: 0x8b5cf6,
+      emissive: 0x2e1065,
+      emissiveIntensity: 0.2,
+      roughness: 0.46,
+      transparent: true,
+      opacity: 0.44,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    }),
+    deepQuadTendon: new THREE.MeshStandardMaterial({
+      color: 0xc4b5fd,
+      emissive: 0x4c1d95,
+      emissiveIntensity: 0.22,
+      roughness: 0.36,
+      transparent: true,
+      opacity: 0.88,
+      side: THREE.DoubleSide,
+    }),
+    deepVastiWing: new THREE.MeshStandardMaterial({
+      color: 0xa78bfa,
+      emissive: 0x3b0764,
+      emissiveIntensity: 0.18,
+      roughness: 0.38,
+      transparent: true,
+      opacity: 0.82,
+      side: THREE.DoubleSide,
+    }),
+    suprapatellarPouch: new THREE.MeshPhysicalMaterial({
+      color: 0x38bdf8,
+      emissive: 0x0284c7,
+      emissiveIntensity: 0.32,
+      roughness: 0.2,
+      transparent: true,
+      opacity: 0.46,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    }),
+    synergistIliopsoas: new THREE.MeshStandardMaterial({
+      color: 0x10b981,
+      emissive: 0x064e3b,
+      emissiveIntensity: 0.25,
+      roughness: 0.45,
+      transparent: true,
+      opacity: 0.56,
+      depthWrite: false,
+    }),
+    synergistVasti: new THREE.MeshStandardMaterial({
+      color: 0x0ea5e9,
+      emissive: 0x0c4a6e,
+      emissiveIntensity: 0.2,
+      roughness: 0.48,
+      transparent: true,
+      opacity: 0.28,
+      depthWrite: false,
+    }),
+    synergistHamstrings: new THREE.MeshStandardMaterial({
+      color: 0xf59e0b,
+      emissive: 0x78350f,
+      emissiveIntensity: 0.25,
+      roughness: 0.46,
+      transparent: true,
+      opacity: 0.52,
+      depthWrite: false,
+    }),
+    injuryEdema: new THREE.MeshBasicMaterial({
+      color: 0x38bdf8,
+      transparent: true,
+      opacity: 0.58,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    }),
+    injuryTear: new THREE.MeshStandardMaterial({
+      color: 0xef4444,
+      emissive: 0xdc2626,
+      emissiveIntensity: 0.72,
+      roughness: 0.3,
+      transparent: true,
+      opacity: 0.88,
+      side: THREE.DoubleSide,
+    }),
+    injuryDegloving: new THREE.MeshBasicMaterial({
+      color: 0x22d3ee,
+      transparent: true,
+      opacity: 0.54,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    }),
+    dangerGlow: new THREE.MeshBasicMaterial({
+      color: 0xf97316,
+      transparent: true,
+      opacity: 0.45,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    }),
+    aclStrip: new THREE.MeshStandardMaterial({
+      color: 0x10b981,
+      emissive: 0x059669,
+      emissiveIntensity: 0.5,
+      roughness: 0.3,
+      transparent: true,
+      opacity: 0.94,
+      side: THREE.DoubleSide,
+    }),
+    aclMargin: new THREE.MeshStandardMaterial({
+      color: 0xe2e8f0,
+      emissive: 0x334155,
+      emissiveIntensity: 0.16,
+      roughness: 0.38,
+      transparent: true,
+      opacity: 0.72,
+      side: THREE.DoubleSide,
+    }),
+    aclCleavage: new THREE.MeshBasicMaterial({
+      color: 0xfbbf24,
+      transparent: true,
+      opacity: 0.55,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    }),
+    aclMetal: new THREE.MeshStandardMaterial({
+      color: 0xe2e8f0,
+      metalness: 0.85,
+      roughness: 0.22,
+    }),
+    aclHandle: new THREE.MeshStandardMaterial({
+      color: 0x0ea5e9,
+      metalness: 0.25,
+      roughness: 0.42,
+    }),
+    sutureAnchor: new THREE.MeshStandardMaterial({
+      color: 0x38bdf8,
+      emissive: 0x0369a1,
+      emissiveIntensity: 0.45,
+      metalness: 0.65,
+      roughness: 0.25,
+    }),
+    axialRing: new THREE.MeshBasicMaterial({
+      color: 0x38bdf8,
+      transparent: true,
+      opacity: 0.42,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    }),
+    axialRingEdge: new THREE.MeshBasicMaterial({
+      color: 0x7dd3fc,
+      transparent: true,
+      opacity: 0.9,
+    }),
+    postureSilhouette: new THREE.MeshStandardMaterial({
+      color: 0x94a3b8,
+      emissive: 0x0f172a,
+      emissiveIntensity: 0.16,
+      roughness: 0.55,
+      metalness: 0.05,
+      transparent: true,
+      opacity: 0.26,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    }),
+    postureMat: new THREE.MeshStandardMaterial({
+      color: 0x162238,
+      emissive: 0x0284c7,
+      emissiveIntensity: 0.14,
+      roughness: 0.85,
+      metalness: 0.04,
+      transparent: true,
+      opacity: 0.78,
+    }),
+    postureMatAccent: new THREE.MeshBasicMaterial({
+      color: 0x38bdf8,
+      transparent: true,
+      opacity: 0.42,
+      side: THREE.DoubleSide,
+    }),
+  };
+}

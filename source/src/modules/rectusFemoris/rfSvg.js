@@ -8,8 +8,8 @@
  * 3. Evidence-based Return-to-Sport (RTS) 4-phase Gantt timeline & 7-pattern benchmark SVGs.
  * 4. Rehab exercise hip/knee & MTU Δ% comparison SVG (supporting standard vs hip-compensation overlay).
  */
-import { sampleMovementCurve, sampleRehabExerciseCurve } from './biomechanics.js';
-import { REFERENCES, RTS_COMPARISON_BENCHMARKS } from './clinicalData.js';
+import { sampleMovementCurve, sampleRehabExerciseCurve } from './rfBiomechanics.js';
+import { REFERENCES, RTS_COMPARISON_BENCHMARKS } from './rfClinicalData.js';
 
 /**
  * Generates an educational axial schematic SVG synced to `level01` (0 = proximal, 1 = distal suprapatellar).

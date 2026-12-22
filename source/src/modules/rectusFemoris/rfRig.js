@@ -1,980 +1,99 @@
 /**
- * geometry.js
- * Procedural 3D anatomical meshes & dynamic biarticular Rectus Femoris rig.
- * Coordinate system (Right Lower Limb, 1 unit = 10 cm):
- *   Origin (0, 0, 0) = Right Hip Joint Center
- *   +X = Medial (Anatomical Left), -X = Lateral
- *   +Y = Superior, +Z = Anterior
+ * modules/rectusFemoris/rfRig.js
+ * Rectus Femoris 3D anatomical rig (dual heads, central tendon, muscle-within-a-muscle,
+ * constant-length free tendons with volume-conserving contractile belly, 4-grade lesions,
+ * and ACL 3-layer RFT tendon stripper rig) registered as a LowerLimbViewer plugin.
  */
 import * as THREE from 'three';
+import {
+  clamp,
+  computeCurveFramesArc,
+  createGridBufferGeometry,
+  createMultiStrandBufferGeometry,
+  frameAtArc,
+  lerp,
+  tagAnatomy,
+  updateSingleStrandInMerged,
+  updateTubeFromCurve,
+} from '../../core/math.js';
+import { buildTendonStripperTool } from '../../core/skeleton.js';
 
-/**
- * Generates procedural CanvasTextures in browser environments (returns nulls safely in Node)
- * to eliminate hard seams between aponeuroses, muscle bellies, and distal tendon.
- */
-function createAnatomicalTextures() {
-  if (typeof document === 'undefined') {
-    return {
-      proximalApoMap: null,
-      proximalApoAlpha: null,
-      posteriorUApoMap: null,
-      posteriorUApoAlpha: null,
-      muscleMap: null,
-    };
-  }
+export const RF_CAMERA_PRESETS = {
+  obliqueFront: { pos: [-3.9, -1.65, 6.4], target: [-0.08, -2.05, 0.15] },
+  anterior: { pos: [-0.05, -2.0, 7.6], target: [-0.08, -2.1, 0.15] },
+  lateral: { pos: [-7.4, -2.0, 0.35], target: [-0.1, -2.1, 0.18] },
+  medial: { pos: [7.4, -2.0, 0.35], target: [-0.1, -2.1, 0.18] },
+  posterior: { pos: [0.0, -2.0, -7.6], target: [-0.08, -2.1, 0.0] },
+  proximalClose: { pos: [-2.1, 0.35, 3.0], target: [-0.05, -0.25, 0.22] },
+  distalHarvest: { pos: [-2.15, -3.15, 2.35], target: [-0.14, -3.55, 0.36] },
+  rehabFull: { pos: [-11.2, -0.35, 4.4], target: [0.35, -1.15, -1.65] },
+  rehabBench: { pos: [-10.8, 0.5, 6.2], target: [0.35, -0.9, 1.35] },
+  rehabStand: { pos: [-12.6, -1.5, 5.6], target: [0.45, -2.6, 0.55] },
+  rehabRfClose: { pos: [-4.9, -1.85, 1.35], target: [-0.08, -2.55, -0.95] },
+};
 
-  const makeCanvas = (w = 256, h = 256) => {
-    const c = document.createElement('canvas');
-    c.width = w;
-    c.height = h;
-    return c;
-  };
-
-  // 1. Proximal Anterior Aponeurosis: opaque at v=0 (top), feathering organically into muscle at v=1
-  const pMapC = makeCanvas();
-  const pMapCtx = pMapC.getContext('2d');
-  const pGrad = pMapCtx.createLinearGradient(0, 0, 0, 256);
-  pGrad.addColorStop(0.0, '#f4efe2');
-  pGrad.addColorStop(0.45, '#e8e4dc');
-  pGrad.addColorStop(1.0, '#d28688');
-  pMapCtx.fillStyle = pGrad;
-  pMapCtx.fillRect(0, 0, 256, 256);
-  for (let x = 0; x < 256; x += 4) {
-    pMapCtx.fillStyle = x % 8 === 0 ? 'rgba(255,255,255,0.16)' : 'rgba(180,195,215,0.12)';
-    pMapCtx.fillRect(x, 0, 2, 256);
-  }
-
-  const pAlphaC = makeCanvas();
-  const pAlphaCtx = pAlphaC.getContext('2d');
-  pAlphaCtx.fillStyle = '#000000';
-  pAlphaCtx.fillRect(0, 0, 256, 256);
-  for (let x = 0; x < 256; x++) {
-    const u = x / 255;
-    // Jagged collagen tongues extending down along muscle surface
-    const reach =
-      0.52 +
-      0.24 * Math.sin(u * Math.PI * 5.0) +
-      0.12 * Math.cos(u * Math.PI * 13.0) +
-      0.08 * Math.sin(u * Math.PI * 23.0);
-    const edgeFade = Math.sin(u * Math.PI); // soft medial/lateral border fade
-    const g = pAlphaCtx.createLinearGradient(0, 0, 0, Math.max(24, reach * 256));
-    const peak = Math.round(255 * Math.min(1, 0.35 + edgeFade * 0.65));
-    g.addColorStop(0.0, `rgb(${peak},${peak},${peak})`);
-    g.addColorStop(0.32, `rgb(${Math.round(peak * 0.9)},${Math.round(peak * 0.9)},${Math.round(peak * 0.9)})`);
-    g.addColorStop(0.76, `rgb(${Math.round(peak * 0.38)},${Math.round(peak * 0.38)},${Math.round(peak * 0.38)})`);
-    g.addColorStop(1.0, 'rgb(0,0,0)');
-    pAlphaCtx.fillStyle = g;
-    pAlphaCtx.fillRect(x, 0, 1, 256);
-  }
-
-  // 2. Distal Posterior U-Shaped Aponeurosis: feathered origin at top (v=0) -> dense ivory tendon at bottom (v=1)
-  const uMapC = makeCanvas();
-  const uMapCtx = uMapC.getContext('2d');
-  const uGrad = uMapCtx.createLinearGradient(0, 0, 0, 256);
-  uGrad.addColorStop(0.0, '#d8a6a8');
-  uGrad.addColorStop(0.45, '#e8ecf2');
-  uGrad.addColorStop(1.0, '#f4efe2');
-  uMapCtx.fillStyle = uGrad;
-  uMapCtx.fillRect(0, 0, 256, 256);
-  for (let x = 0; x < 256; x += 4) {
-    uMapCtx.fillStyle = x % 8 === 0 ? 'rgba(255,255,255,0.18)' : 'rgba(148,163,184,0.12)';
-    uMapCtx.fillRect(x, 0, 2, 256);
-  }
-
-  const uAlphaC = makeCanvas();
-  const uAlphaCtx = uAlphaC.getContext('2d');
-  uAlphaCtx.fillStyle = '#000000';
-  uAlphaCtx.fillRect(0, 0, 256, 256);
-  for (let x = 0; x < 256; x++) {
-    const u = x / 255;
-    const startFrac =
-      0.10 +
-      0.16 * Math.cos(u * Math.PI * 4.0) +
-      0.08 * Math.sin(u * Math.PI * 11.0);
-    const g = uAlphaCtx.createLinearGradient(0, startFrac * 256, 0, 256);
-    g.addColorStop(0.0, 'rgb(0,0,0)');
-    g.addColorStop(0.30, 'rgb(120,120,120)');
-    g.addColorStop(0.65, 'rgb(225,225,225)');
-    g.addColorStop(1.0, 'rgb(255,255,255)');
-    uAlphaCtx.fillStyle = g;
-    uAlphaCtx.fillRect(x, 0, 1, 256);
-  }
-
-  // 3. Outer Muscle Belly Texture: fibrous striations with organic MTJ pale collagen blending at proximal & distal ends
-  const mC = makeCanvas();
-  const mCtx = mC.getContext('2d');
-  const mGrad = mCtx.createLinearGradient(0, 0, 0, 256);
-  mGrad.addColorStop(0.0, '#eadfd6');
-  mGrad.addColorStop(0.11, '#d47074');
-  mGrad.addColorStop(0.24, '#c4454c');
-  mGrad.addColorStop(0.72, '#be3f46');
-  mGrad.addColorStop(0.86, '#d9888b');
-  mGrad.addColorStop(1.0, '#f2ece0');
-  mCtx.fillStyle = mGrad;
-  mCtx.fillRect(0, 0, 256, 256);
-  for (let y = 0; y < 256; y += 3) {
-    mCtx.fillStyle = y % 6 === 0 ? 'rgba(255,235,235,0.06)' : 'rgba(70,10,14,0.08)';
-    mCtx.fillRect(0, y, 256, 1);
-  }
-
-  const wrapTex = (canvas, isColor = true) => {
-    const t = new THREE.CanvasTexture(canvas);
-    t.wrapS = THREE.ClampToEdgeWrapping;
-    t.wrapT = THREE.ClampToEdgeWrapping;
-    if (isColor) t.colorSpace = THREE.SRGBColorSpace;
-    t.needsUpdate = true;
-    return t;
-  };
-
-  return {
-    proximalApoMap: wrapTex(pMapC, true),
-    proximalApoAlpha: wrapTex(pAlphaC, false),
-    posteriorUApoMap: wrapTex(uMapC, true),
-    posteriorUApoAlpha: wrapTex(uAlphaC, false),
-    muscleMap: wrapTex(mC, true),
-  };
-}
-
-export function createMaterials() {
-  const tex = createAnatomicalTextures();
-
-  return {
-    bone: new THREE.MeshStandardMaterial({
-      color: 0xeae1cf,
-      roughness: 0.54,
-      metalness: 0.04,
-      transparent: true,
-      opacity: 1.0,
-    }),
-    boneGhost: new THREE.MeshStandardMaterial({
-      color: 0xcbd5e1,
-      roughness: 0.65,
-      metalness: 0.02,
-      transparent: true,
-      opacity: 0.16,
-      depthWrite: false,
-    }),
-    cartilage: new THREE.MeshStandardMaterial({
-      color: 0x7dd3fc,
-      roughness: 0.32,
-      metalness: 0.05,
-      transparent: true,
-      opacity: 0.58,
-      depthWrite: false,
-    }),
-    tendonBright: new THREE.MeshStandardMaterial({
-      color: 0xf4efe2,
-      emissive: 0x1e293b,
-      emissiveIntensity: 0.14,
-      roughness: 0.36,
-      metalness: 0.05,
-      transparent: true,
-      opacity: 1.0,
-      side: THREE.DoubleSide,
-    }),
-    centralTendon: new THREE.MeshStandardMaterial({
-      color: 0xfef3c7,
-      emissive: 0xd97706,
-      emissiveIntensity: 0.28,
-      roughness: 0.28,
-      metalness: 0.08,
-      transparent: true,
-      opacity: 1.0,
-      side: THREE.DoubleSide,
-    }),
-    aponeurosisSheet: new THREE.MeshStandardMaterial({
-      color: 0xf4efe4,
-      map: tex.proximalApoMap,
-      alphaMap: tex.proximalApoAlpha,
-      emissive: 0x38bdf8,
-      emissiveIntensity: 0.08,
-      roughness: 0.35,
-      metalness: 0.06,
-      transparent: true,
-      opacity: 0.94,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-    }),
-    posteriorUAponeurosis: new THREE.MeshStandardMaterial({
-      color: 0xf0f4f8,
-      map: tex.posteriorUApoMap,
-      alphaMap: tex.posteriorUApoAlpha,
-      emissive: 0x0ea5e9,
-      emissiveIntensity: 0.10,
-      roughness: 0.33,
-      metalness: 0.06,
-      transparent: true,
-      opacity: 0.94,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-    }),
-    outerMuscle: new THREE.MeshPhysicalMaterial({
-      color: 0xffffff,
-      map: tex.muscleMap,
-      emissive: 0x3b0a0e,
-      emissiveIntensity: 0.18,
-      roughness: 0.45,
-      metalness: 0.02,
-      clearcoat: 0.14,
-      clearcoatRoughness: 0.52,
-      transparent: true,
-      opacity: 0.44,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-    }),
-    outerFiber: new THREE.MeshStandardMaterial({
-      color: 0xe05a60,
-      emissive: 0x450a0a,
-      emissiveIntensity: 0.18,
-      roughness: 0.45,
-      transparent: true,
-      opacity: 0.85,
-    }),
-    innerMuscle: new THREE.MeshStandardMaterial({
-      color: 0x991b22,
-      emissive: 0x450a0a,
-      emissiveIntensity: 0.28,
-      roughness: 0.42,
-      transparent: true,
-      opacity: 0.78,
-      side: THREE.DoubleSide,
-    }),
-    innerFiber: new THREE.MeshStandardMaterial({
-      color: 0xf472b6,
-      emissive: 0x831843,
-      emissiveIntensity: 0.28,
-      roughness: 0.38,
-      transparent: true,
-      opacity: 1.0,
-    }),
-    deepQuad: new THREE.MeshStandardMaterial({
-      color: 0x8b5cf6,
-      emissive: 0x2e1065,
-      emissiveIntensity: 0.2,
-      roughness: 0.46,
-      transparent: true,
-      opacity: 0.44,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-    }),
-    deepQuadTendon: new THREE.MeshStandardMaterial({
-      color: 0xc4b5fd,
-      emissive: 0x4c1d95,
-      emissiveIntensity: 0.22,
-      roughness: 0.36,
-      transparent: true,
-      opacity: 0.88,
-      side: THREE.DoubleSide,
-    }),
-    deepVastiWing: new THREE.MeshStandardMaterial({
-      color: 0xa78bfa,
-      emissive: 0x3b0764,
-      emissiveIntensity: 0.18,
-      roughness: 0.38,
-      transparent: true,
-      opacity: 0.82,
-      side: THREE.DoubleSide,
-    }),
-    suprapatellarPouch: new THREE.MeshPhysicalMaterial({
-      color: 0x38bdf8,
-      emissive: 0x0284c7,
-      emissiveIntensity: 0.32,
-      roughness: 0.2,
-      transparent: true,
-      opacity: 0.46,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-    }),
-    synergistIliopsoas: new THREE.MeshStandardMaterial({
-      color: 0x10b981,
-      emissive: 0x064e3b,
-      emissiveIntensity: 0.25,
-      roughness: 0.45,
-      transparent: true,
-      opacity: 0.56,
-      depthWrite: false,
-    }),
-    synergistVasti: new THREE.MeshStandardMaterial({
-      color: 0x0ea5e9,
-      emissive: 0x0c4a6e,
-      emissiveIntensity: 0.2,
-      roughness: 0.48,
-      transparent: true,
-      opacity: 0.28,
-      depthWrite: false,
-    }),
-    synergistHamstrings: new THREE.MeshStandardMaterial({
-      color: 0xf59e0b,
-      emissive: 0x78350f,
-      emissiveIntensity: 0.25,
-      roughness: 0.46,
-      transparent: true,
-      opacity: 0.52,
-      depthWrite: false,
-    }),
-    injuryEdema: new THREE.MeshBasicMaterial({
-      color: 0x38bdf8,
-      transparent: true,
-      opacity: 0.58,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-    }),
-    injuryTear: new THREE.MeshStandardMaterial({
-      color: 0xef4444,
-      emissive: 0xdc2626,
-      emissiveIntensity: 0.72,
-      roughness: 0.3,
-      transparent: true,
-      opacity: 0.88,
-      side: THREE.DoubleSide,
-    }),
-    injuryDegloving: new THREE.MeshBasicMaterial({
-      color: 0x22d3ee,
-      transparent: true,
-      opacity: 0.54,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-    }),
-    dangerGlow: new THREE.MeshBasicMaterial({
-      color: 0xf97316,
-      transparent: true,
-      opacity: 0.45,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-    }),
-    aclStrip: new THREE.MeshStandardMaterial({
-      color: 0x10b981,
-      emissive: 0x059669,
-      emissiveIntensity: 0.5,
-      roughness: 0.3,
-      transparent: true,
-      opacity: 0.94,
-      side: THREE.DoubleSide,
-    }),
-    aclMargin: new THREE.MeshStandardMaterial({
-      color: 0xe2e8f0,
-      emissive: 0x334155,
-      emissiveIntensity: 0.16,
-      roughness: 0.38,
-      transparent: true,
-      opacity: 0.72,
-      side: THREE.DoubleSide,
-    }),
-    aclCleavage: new THREE.MeshBasicMaterial({
-      color: 0xfbbf24,
-      transparent: true,
-      opacity: 0.55,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-    }),
-    aclMetal: new THREE.MeshStandardMaterial({
-      color: 0xe2e8f0,
-      metalness: 0.85,
-      roughness: 0.22,
-    }),
-    aclHandle: new THREE.MeshStandardMaterial({
-      color: 0x0ea5e9,
-      metalness: 0.25,
-      roughness: 0.42,
-    }),
-    axialRing: new THREE.MeshBasicMaterial({
-      color: 0x38bdf8,
-      transparent: true,
-      opacity: 0.42,
-      side: THREE.DoubleSide,
-      depthWrite: false,
-    }),
-    axialRingEdge: new THREE.MeshBasicMaterial({
-      color: 0x7dd3fc,
-      transparent: true,
-      opacity: 0.9,
-    }),
-    postureSilhouette: new THREE.MeshStandardMaterial({
-      color: 0x94a3b8,
-      emissive: 0x0f172a,
-      emissiveIntensity: 0.16,
-      roughness: 0.55,
-      metalness: 0.05,
-      transparent: true,
-      opacity: 0.26,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-    }),
-    postureMat: new THREE.MeshStandardMaterial({
-      color: 0x162238,
-      emissive: 0x0284c7,
-      emissiveIntensity: 0.14,
-      roughness: 0.85,
-      metalness: 0.04,
-      transparent: true,
-      opacity: 0.78,
-    }),
-    postureMatAccent: new THREE.MeshBasicMaterial({
-      color: 0x38bdf8,
-      transparent: true,
-      opacity: 0.42,
-      side: THREE.DoubleSide,
-    }),
-  };
-}
-
-export function tagAnatomy(obj, anatomyId) {
-  obj.userData.anatomyId = anatomyId;
-  obj.traverse((child) => {
-    child.userData.anatomyId = anatomyId;
-  });
-  return obj;
-}
-
-/**
- * Builds the Right Hemipelvis with independent per-structure bone materials
- * so pelvis, AIIS, and supra-acetabular rim can each be faded/hidden individually.
- */
-export function buildPelvis(mats) {
-  const group = new THREE.Group();
-  const pelvisBoneMat = mats.bone.clone();
-  const aiisBoneMat = mats.bone.clone();
-  const acetabBoneMat = mats.bone.clone();
-  const ghostMat = mats.boneGhost.clone();
-
-  // Acetabulum socket shell at origin
-  const acetabulum = new THREE.Mesh(
-    new THREE.SphereGeometry(0.28, 24, 18, 0, Math.PI * 1.4, 0.25, Math.PI * 0.78),
-    acetabBoneMat
-  );
-  acetabulum.rotation.set(0.2, -Math.PI * 0.65, 0.15);
-  tagAnatomy(acetabulum, 'acetabularRim');
-  group.add(acetabulum);
-
-  // Raised supra-acetabular groove / rim (Reflected Head origin)
-  const rimCurve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(-0.08, 0.24, 0.24),
-    new THREE.Vector3(-0.18, 0.31, 0.08),
-    new THREE.Vector3(-0.20, 0.26, -0.14),
-    new THREE.Vector3(-0.14, 0.14, -0.28),
-  ]);
-  const supraRim = new THREE.Mesh(new THREE.TubeGeometry(rimCurve, 22, 0.065, 10, false), acetabBoneMat);
-  tagAnatomy(supraRim, 'acetabularRim');
-  group.add(supraRim);
-
-  // Iliac wing (extruded contoured anatomical profile)
-  const iliumShape = new THREE.Shape();
-  iliumShape.moveTo(0.05, 0.25);
-  iliumShape.bezierCurveTo(0.45, 0.45, 0.65, 0.95, 0.46, 1.38); // ASIS
-  iliumShape.bezierCurveTo(0.15, 1.56, -0.45, 1.58, -0.78, 1.24); // Iliac crest to PSIS
-  iliumShape.bezierCurveTo(-0.85, 0.88, -0.58, 0.56, -0.48, 0.36); // Greater sciatic notch
-  iliumShape.bezierCurveTo(-0.34, 0.22, -0.15, 0.22, 0.05, 0.25);
-
-  const iliumGeo = new THREE.ExtrudeGeometry(iliumShape, {
-    depth: 0.14,
-    bevelEnabled: true,
-    bevelThickness: 0.045,
-    bevelSize: 0.04,
-    bevelSegments: 3,
-    curveSegments: 20,
-  });
-  iliumGeo.rotateY(-Math.PI / 2);
-  iliumGeo.translate(0.16, 0.05, 0.0);
-  const pos = iliumGeo.attributes.position;
-  for (let i = 0; i < pos.count; i++) {
-    const y = pos.getY(i);
-    const z = pos.getZ(i);
-    const flare = Math.max(0, y - 0.35) * 0.28 + Math.max(0, z) * 0.08;
-    pos.setX(i, pos.getX(i) - flare);
-  }
-  iliumGeo.computeVertexNormals();
-  const iliumMesh = new THREE.Mesh(iliumGeo, pelvisBoneMat);
-  iliumMesh.castShadow = true;
-  iliumMesh.receiveShadow = true;
-  tagAnatomy(iliumMesh, 'pelvis');
-  group.add(iliumMesh);
-
-  // Iliac crest lip ridge
-  const crestPts = [
-    new THREE.Vector3(-0.08, 1.34, 0.50),
-    new THREE.Vector3(-0.24, 1.52, 0.12),
-    new THREE.Vector3(-0.18, 1.48, -0.42),
-    new THREE.Vector3(0.08, 1.26, -0.76),
-  ];
-  const crestMesh = new THREE.Mesh(
-    new THREE.TubeGeometry(new THREE.CatmullRomCurve3(crestPts), 24, 0.075, 10, false),
-    pelvisBoneMat
-  );
-  tagAnatomy(crestMesh, 'pelvis');
-  group.add(crestMesh);
-
-  // ASIS tubercle
-  const asisMesh = new THREE.Mesh(new THREE.SphereGeometry(0.105, 16, 12), pelvisBoneMat);
-  asisMesh.position.set(-0.06, 1.22, 0.54);
-  tagAnatomy(asisMesh, 'pelvis');
-  group.add(asisMesh);
-
-  // Prominent AIIS (Direct Head Origin)
-  const aiisGroup = new THREE.Group();
-  const aiisBody = new THREE.Mesh(new THREE.SphereGeometry(0.115, 18, 14), aiisBoneMat);
-  aiisBody.scale.set(0.95, 1.2, 1.25);
-  aiisBody.position.set(0.06, 0.44, 0.47);
-  aiisGroup.add(aiisBody);
-  const aiisNeck = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 0.24, 12), aiisBoneMat);
-  aiisNeck.position.set(0.06, 0.60, 0.39);
-  aiisNeck.rotation.x = 0.55;
-  aiisGroup.add(aiisNeck);
-  tagAnatomy(aiisGroup, 'aiis');
-  group.add(aiisGroup);
-
-  // Superior & Inferior Pubic Rami + Ischial Tuberosity
-  const pubisCurve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(0.12, 0.08, 0.18),
-    new THREE.Vector3(0.55, -0.02, 0.34),
-    new THREE.Vector3(1.02, -0.14, 0.42),
-    new THREE.Vector3(0.84, -0.42, 0.18),
-    new THREE.Vector3(0.45, -0.62, -0.22),
-    new THREE.Vector3(0.14, -0.35, -0.26),
-    new THREE.Vector3(0.05, -0.04, -0.14),
-  ]);
-  const pubisMesh = new THREE.Mesh(new THREE.TubeGeometry(pubisCurve, 34, 0.085, 10, true), pelvisBoneMat);
-  pubisMesh.castShadow = true;
-  tagAnatomy(pubisMesh, 'pelvis');
-  group.add(pubisMesh);
-
-  // Ischial tuberosity prominence (Hamstrings origin)
-  const ischialTub = new THREE.Mesh(new THREE.SphereGeometry(0.135, 14, 12), pelvisBoneMat);
-  ischialTub.position.set(0.45, -0.62, -0.24);
-  ischialTub.scale.set(0.9, 1.15, 1.2);
-  tagAnatomy(ischialTub, 'pelvis');
-  group.add(ischialTub);
-
-  // Translucent Contralateral Left Hemipelvis & Sacrum Outline
-  const ghostGroup = new THREE.Group();
-  const sacrum = new THREE.Mesh(new THREE.ConeGeometry(0.36, 0.86, 8), ghostMat);
-  sacrum.position.set(1.02, 0.78, -0.58);
-  sacrum.rotation.set(Math.PI + 0.32, 0, 0);
-  ghostGroup.add(sacrum);
-
-  const leftWing = new THREE.Mesh(iliumGeo.clone(), ghostMat);
-  leftWing.scale.x = -1;
-  leftWing.position.x = 2.04;
-  ghostGroup.add(leftWing);
-
-  const leftPubis = new THREE.Mesh(pubisMesh.geometry.clone(), ghostMat);
-  leftPubis.scale.x = -1;
-  leftPubis.position.x = 2.04;
-  ghostGroup.add(leftPubis);
-
-  tagAnatomy(ghostGroup, 'pelvis');
-  group.add(ghostGroup);
-
-  const anchors = {
-    aiisOrigin: new THREE.Vector3(0.06, 0.42, 0.51),
-    acetabBack: new THREE.Vector3(-0.18, 0.25, -0.16),
-    acetabMid: new THREE.Vector3(-0.20, 0.30, 0.06),
-    acetabAnt: new THREE.Vector3(-0.08, 0.24, 0.24),
-    iliopsoasOrigin: new THREE.Vector3(0.42, 0.92, -0.02),
-    ischialOrigin: new THREE.Vector3(0.45, -0.62, -0.24),
-  };
-
-  return {
-    group,
-    anchors,
-    parts: {
-      pelvis: { meshes: [iliumMesh, crestMesh, asisMesh, pubisMesh, ischialTub, ghostGroup], materials: [pelvisBoneMat, ghostMat] },
-      aiis: { meshes: [aiisGroup], materials: [aiisBoneMat] },
-      acetabularRim: { meshes: [acetabulum, supraRim], materials: [acetabBoneMat] },
+export const RF_VISUAL_PRESETS = {
+  fullAnatomy: {
+    labelZh: '全层实体解剖',
+    boneOpacity: 1.0,
+    outerMuscleOpacity: 0.88,
+    outerFibers: true,
+    innerFibers: true,
+    layers: {
+      bones: true, directHead: true, reflectedHead: true, proximalAnteriorAponeurosis: true,
+      centralTendon: true, outerUnipennate: true, innerBipennate: true, posteriorUAponeurosis: true,
+      distalRFTendon: true, deepQuadLayers: false, synergists: false,
     },
-  };
-}
-
-/**
- * Builds Right Femur with independent bone material clone.
- */
-export function buildFemur(mats) {
-  const group = new THREE.Group();
-  const boneMat = mats.bone.clone();
-  const cartMat = mats.cartilage.clone();
-
-  const kneeCenter = new THREE.Vector3(-0.12, -4.25, 0.02);
-
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.245, 22, 18), boneMat);
-  group.add(head);
-
-  const neckCurve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(0, 0, 0),
-    new THREE.Vector3(-0.22, -0.14, -0.04),
-    new THREE.Vector3(-0.46, -0.32, -0.06),
-  ]);
-  const neck = new THREE.Mesh(new THREE.TubeGeometry(neckCurve, 14, 0.135, 12, false), boneMat);
-  group.add(neck);
-
-  const gt = new THREE.Mesh(new THREE.SphereGeometry(0.21, 16, 14), boneMat);
-  gt.scale.set(0.95, 1.35, 1.05);
-  gt.position.set(-0.52, -0.24, -0.07);
-  group.add(gt);
-
-  const lt = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 10), boneMat);
-  lt.position.set(-0.24, -0.58, -0.14);
-  group.add(lt);
-
-  const shaftCurve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(-0.48, -0.35, -0.05),
-    new THREE.Vector3(-0.40, -1.35, 0.07),
-    new THREE.Vector3(-0.29, -2.45, 0.11),
-    new THREE.Vector3(-0.20, -3.55, 0.06),
-    new THREE.Vector3(-0.12, -4.08, 0.01),
-  ]);
-  const shaft = new THREE.Mesh(new THREE.TubeGeometry(shaftCurve, 32, 0.165, 16, false), boneMat);
-  shaft.castShadow = true;
-  shaft.receiveShadow = true;
-  group.add(shaft);
-
-  const medCondyle = new THREE.Mesh(new THREE.SphereGeometry(0.26, 18, 14), boneMat);
-  medCondyle.scale.set(0.88, 1.08, 1.32);
-  medCondyle.position.set(0.10, -4.22, -0.02);
-  group.add(medCondyle);
-
-  const latCondyle = new THREE.Mesh(new THREE.SphereGeometry(0.255, 18, 14), boneMat);
-  latCondyle.scale.set(0.88, 1.05, 1.35);
-  latCondyle.position.set(-0.34, -4.22, -0.01);
-  group.add(latCondyle);
-
-  const flare = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.34, 0.45, 16), boneMat);
-  flare.scale.set(1.18, 1, 0.92);
-  flare.position.set(-0.12, -3.96, 0.01);
-  group.add(flare);
-
-  const trochlea = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.36, 16, 1, true, -0.9, 1.8), cartMat);
-  trochlea.rotation.z = Math.PI / 2;
-  trochlea.position.set(-0.12, -4.16, 0.08);
-  group.add(trochlea);
-
-  tagAnatomy(group, 'femur');
-
-  const anchors = {
-    kneeCenter,
-    lesserTrochanter: new THREE.Vector3(-0.22, -0.58, -0.14),
-    greaterTrochanter: new THREE.Vector3(-0.52, -0.24, -0.07),
-    trochleaCenter: new THREE.Vector3(-0.12, -4.13, 0.02),
-    trochleaPulley: new THREE.Vector3(-0.12, -3.76, 0.32),
-  };
-
-  return { group, anchors, material: boneMat, extraMaterials: [cartMat] };
-}
-
-/**
- * Builds Right Patella with independent bone material clone.
- */
-export function buildPatella(mats) {
-  const group = new THREE.Group();
-  const boneMat = mats.bone.clone();
-
-  const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.21, 20, 16), boneMat);
-  mesh.scale.set(1.08, 1.18, 0.58);
-  mesh.castShadow = true;
-  group.add(mesh);
-
-  const apex = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.16, 12), boneMat);
-  apex.rotation.x = Math.PI;
-  apex.scale.set(1.0, 1.0, 0.55);
-  apex.position.set(0, -0.20, 0);
-  group.add(apex);
-
-  tagAnatomy(group, 'patella');
-
-  const anchors = {
-    superiorBaseLocal: new THREE.Vector3(0, 0.21, 0.01),
-    anteriorSurfaceLocal: new THREE.Vector3(0, 0.02, 0.12),
-    inferiorApexLocal: new THREE.Vector3(0, -0.26, 0.01),
-  };
-
-  return { group, anchors, material: boneMat };
-}
-
-/**
- * Solves patellar trochlear position and tilt in femur coordinates so patellar tendon
- * length remains constant (~0.578 units) across 0..140 deg of knee flexion.
- */
-export function solvePatellarTrochlearPose(kneeFlexDeg = 5) {
-  const rad = kneeFlexDeg * (Math.PI / 180);
-  // Tibial tuberosity in femur space (tibiaGroup center = (-0.12, -4.25, 0.02), tub = (0.01, -0.55, 0.29))
-  const tubY = -4.25 + (-0.55 * Math.cos(rad) - 0.29 * Math.sin(rad));
-  const tubZ = 0.02 + (-0.55 * Math.sin(rad) + 0.29 * Math.cos(rad));
-  const targetLen = 0.578;
-  const patR = 0.44;
-
-  const evalApex = (th) => {
-    const py = -4.18 - patR * Math.sin(th);
-    const pz = 0.02 + patR * Math.cos(th);
-    const rot = Math.max(0, (th + 0.45) * 0.92);
-    const apexY = py + (-0.26 * Math.cos(rot) - 0.01 * Math.sin(rot));
-    const apexZ = pz + (-0.26 * Math.sin(rot) + 0.01 * Math.cos(rot));
-    return { py, pz, rot, dist: Math.hypot(apexY - tubY, apexZ - tubZ) };
-  };
-
-  let lo = -0.55;
-  let hi = 2.0;
-  for (let i = 0; i < 22; i++) {
-    const mid = 0.5 * (lo + hi);
-    if (evalApex(mid).dist > targetLen) lo = mid;
-    else hi = mid;
-  }
-  const best = evalApex(0.5 * (lo + hi));
-  return {
-    pos: new THREE.Vector3(-0.12, best.py, best.pz),
-    rotX: best.rot,
-  };
-}
-
-/**
- * Builds Right Tibia + Proximal Fibula with independent bone material clone.
- */
-export function buildTibiaAndFibula(mats) {
-  const group = new THREE.Group();
-  const boneMat = mats.bone.clone();
-
-  const plateau = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.22, 0.34, 20), boneMat);
-  plateau.scale.set(1.14, 1.0, 0.88);
-  plateau.position.set(0, -0.22, -0.02);
-  group.add(plateau);
-
-  const tuberosity = new THREE.Mesh(new THREE.SphereGeometry(0.115, 14, 12), boneMat);
-  tuberosity.scale.set(0.85, 1.35, 1.05);
-  tuberosity.position.set(0.01, -0.56, 0.24);
-  group.add(tuberosity);
-
-  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.165, 0.125, 3.35, 16), boneMat);
-  shaft.position.set(0.02, -2.02, -0.02);
-  shaft.castShadow = true;
-  group.add(shaft);
-
-  const fibHead = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 10), boneMat);
-  fibHead.position.set(-0.36, -0.40, -0.13);
-  group.add(fibHead);
-
-  const fibShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.05, 3.05, 10), boneMat);
-  fibShaft.position.set(-0.34, -1.96, -0.14);
-  group.add(fibShaft);
-
-  tagAnatomy(group, 'tibia');
-
-  const anchors = {
-    tibialTuberosityLocal: new THREE.Vector3(0.01, -0.55, 0.29),
-    pesAnserinusLocal: new THREE.Vector3(0.21, -0.58, 0.06),
-    fibulaHeadLocal: new THREE.Vector3(-0.36, -0.40, -0.13),
-  };
-
-  return { group, anchors, material: boneMat };
-}
-
-/**
- * Helper to create a pre-allocated parametric grid BufferGeometry with clean [0,1] UVs.
- * u = circumferential/across (0..1), v = longitudinal along structure (0..1).
- */
-function createGridBufferGeometry(uSegs, vSegs, closedV = false) {
-  const vCols = closedV ? vSegs : vSegs + 1;
-  const vertCount = (uSegs + 1) * vCols;
-  const positions = new Float32Array(vertCount * 3);
-  const uvs = new Float32Array(vertCount * 2);
-  const indices = [];
-
-  for (let i = 0; i <= uSegs; i++) {
-    const vCoord = i / uSegs;
-    for (let j = 0; j < vCols; j++) {
-      const uCoord = closedV ? j / vSegs : j / vSegs;
-      const idx = i * vCols + j;
-      uvs[idx * 2] = uCoord;
-      uvs[idx * 2 + 1] = vCoord;
-    }
-  }
-
-  for (let i = 0; i < uSegs; i++) {
-    for (let j = 0; j < vSegs; j++) {
-      const nextJ = closedV ? (j + 1) % vSegs : j + 1;
-      const a = i * vCols + j;
-      const b = (i + 1) * vCols + j;
-      const c = (i + 1) * vCols + nextJ;
-      const d = i * vCols + nextJ;
-      indices.push(a, b, d);
-      indices.push(b, c, d);
-    }
-  }
-
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-  geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
-  geo.setIndex(indices);
-  geo.computeVertexNormals();
-  return geo;
-}
-
-/**
- * Helper to create a single merged BufferGeometry holding `count` curved tubular strands.
- */
-function createMultiStrandBufferGeometry(count, axialSegs = 6, radSegs = 5) {
-  const vertsPerStrand = (axialSegs + 1) * radSegs;
-  const totalVerts = count * vertsPerStrand;
-  const positions = new Float32Array(totalVerts * 3);
-  const indices = [];
-
-  for (let s = 0; s < count; s++) {
-    const base = s * vertsPerStrand;
-    for (let i = 0; i < axialSegs; i++) {
-      for (let j = 0; j < radSegs; j++) {
-        const nj = (j + 1) % radSegs;
-        const a = base + i * radSegs + j;
-        const b = base + (i + 1) * radSegs + j;
-        const c = base + (i + 1) * radSegs + nj;
-        const d = base + i * radSegs + nj;
-        indices.push(a, b, d);
-        indices.push(b, c, d);
-      }
-    }
-  }
-
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-  geo.setIndex(indices);
-  geo.computeVertexNormals();
-  return { geo, count, axialSegs, radSegs, vertsPerStrand };
-}
-
-const _tmpT = new THREE.Vector3();
-const _tmpN = new THREE.Vector3();
-const _tmpB = new THREE.Vector3();
-const _worldRefX = new THREE.Vector3(1, 0, 0);
-
-function computeCurveFrames(curve, uStart, uEnd, uSegs, medialRefVec) {
-  const frames = [];
-  for (let i = 0; i <= uSegs; i++) {
-    const frac = uSegs === 0 ? 0 : i / uSegs;
-    const t = Math.max(0, Math.min(1, uStart + (uEnd - uStart) * frac));
-    const pt = curve.getPoint(t);
-    const tangent = curve.getTangent(t).normalize();
-    const medial = new THREE.Vector3().copy(medialRefVec).addScaledVector(tangent, -medialRefVec.dot(tangent));
-    if (medial.lengthSq() < 1e-5) medial.set(1, 0, 0);
-    medial.normalize();
-    const anterior = new THREE.Vector3().crossVectors(tangent, medial).normalize();
-    frames.push({ t, pt, tangent, medial, anterior });
-  }
-  return frames;
-}
-
-function frameAtArc(curve, s, totalLen, medialRefVec) {
-  const u = clamp(s / Math.max(1e-4, totalLen), 0, 1);
-  const pt = curve.getPointAt(u);
-  const tangent = curve.getTangentAt(u).normalize();
-  const medial = new THREE.Vector3().copy(medialRefVec).addScaledVector(tangent, -medialRefVec.dot(tangent));
-  if (medial.lengthSq() < 1e-5) medial.set(1, 0, 0);
-  medial.normalize();
-  const anterior = new THREE.Vector3().crossVectors(tangent, medial).normalize();
-  return { s, u, pt, tangent, medial, anterior };
-}
-
-function computeCurveFramesArc(curve, sStart, sEnd, totalLen, uSegs, medialRefVec) {
-  const frames = [];
-  for (let i = 0; i <= uSegs; i++) {
-    const frac = uSegs === 0 ? 0 : i / uSegs;
-    const s = sStart + (sEnd - sStart) * frac;
-    frames.push(frameAtArc(curve, s, totalLen, medialRefVec));
-  }
-  return frames;
-}
-
-function updateTubeFromCurve(mesh, curve, uSegs, radSegs, radiusFn, medialRef = _worldRefX) {
-  const posAttr = mesh.geometry.attributes.position;
-  const frames = computeCurveFrames(curve, 0, 1, uSegs, medialRef);
-  for (let i = 0; i <= uSegs; i++) {
-    const f = frames[i];
-    const u = i / uSegs;
-    const { rx, rz } = radiusFn(u);
-    for (let j = 0; j < radSegs; j++) {
-      const ang = (j / radSegs) * Math.PI * 2;
-      const cm = Math.cos(ang) * rx;
-      const ca = Math.sin(ang) * rz;
-      const idx = i * radSegs + j;
-      posAttr.setXYZ(
-        idx,
-        f.pt.x + f.medial.x * cm + f.anterior.x * ca,
-        f.pt.y + f.medial.y * cm + f.anterior.y * ca,
-        f.pt.z + f.medial.z * cm + f.anterior.z * ca
-      );
-    }
-  }
-  posAttr.needsUpdate = true;
-  mesh.geometry.computeVertexNormals();
-}
-
-function updateSingleStrandInMerged(bundle, strandIdx, p0, p1, p2, radius) {
-  const { geo, axialSegs, radSegs, vertsPerStrand } = bundle;
-  const posAttr = geo.attributes.position;
-  const base = strandIdx * vertsPerStrand;
-
-  for (let i = 0; i <= axialSegs; i++) {
-    const s = i / axialSegs;
-    const inv = 1 - s;
-    const px = inv * inv * p0.x + 2 * inv * s * p1.x + s * s * p2.x;
-    const py = inv * inv * p0.y + 2 * inv * s * p1.y + s * s * p2.y;
-    const pz = inv * inv * p0.z + 2 * inv * s * p1.z + s * s * p2.z;
-
-    _tmpT.set(
-      2 * inv * (p1.x - p0.x) + 2 * s * (p2.x - p1.x),
-      2 * inv * (p1.y - p0.y) + 2 * s * (p2.y - p1.y),
-      2 * inv * (p1.z - p0.z) + 2 * s * (p2.z - p1.z)
-    );
-    if (_tmpT.lengthSq() < 1e-6) _tmpT.set(0, -1, 0);
-    _tmpT.normalize();
-
-    _tmpN.set(0, 0, 1).addScaledVector(_tmpT, -_tmpT.z);
-    if (_tmpN.lengthSq() < 1e-5) _tmpN.set(1, 0, 0);
-    _tmpN.normalize();
-    _tmpB.crossVectors(_tmpT, _tmpN).normalize();
-
-    const taper = Math.sin(s * Math.PI) * 0.45 + 0.55;
-    const r = radius * taper;
-
-    for (let j = 0; j < radSegs; j++) {
-      const ang = (j / radSegs) * Math.PI * 2;
-      const cn = Math.cos(ang) * r;
-      const cb = Math.sin(ang) * r;
-      const vIdx = base + i * radSegs + j;
-      posAttr.setXYZ(
-        vIdx,
-        px + _tmpN.x * cn + _tmpB.x * cb,
-        py + _tmpN.y * cn + _tmpB.y * cb,
-        pz + _tmpN.z * cn + _tmpB.z * cb
-      );
-    }
-  }
-}
-
-/**
- * Builds the 3D Surgical Tendon Stripper (ring cutter head + neck + shaft + handle).
- */
-function buildTendonStripperTool(mats) {
-  const g = new THREE.Group();
-  // Ring cutter aperture oriented along Z in local coords (will align along RF axis)
-  const cutterRing = new THREE.Mesh(new THREE.TorusGeometry(0.072, 0.015, 12, 24), mats.aclMetal.clone());
-  cutterRing.scale.set(1.28, 0.72, 1.0);
-  g.add(cutterRing);
-
-  // Subtle side bridge connecting ring to shaft
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.016, 0.16, 10), mats.aclMetal.clone());
-  neck.position.set(0, 0.095, -0.05);
-  neck.rotation.x = 0.45;
-  g.add(neck);
-
-  // Long cylindrical surgical shaft extending distally (-Z in tool local space)
-  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 1.55, 12), mats.aclMetal.clone());
-  shaft.rotation.x = Math.PI / 2;
-  shaft.position.set(0, 0.15, -0.86);
-  g.add(shaft);
-
-  // Ergonomic handle
-  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.048, 0.48, 14), mats.aclHandle.clone());
-  handle.rotation.x = Math.PI / 2;
-  handle.position.set(0, 0.15, -1.85);
-  g.add(handle);
-
-  return g;
-}
+  },
+  xrayCentralTendon: {
+    labelZh: '透视中央腱与肌中肌',
+    boneOpacity: 0.82,
+    outerMuscleOpacity: 0.24,
+    outerFibers: false,
+    innerFibers: true,
+    layers: {
+      bones: true, directHead: true, reflectedHead: true, proximalAnteriorAponeurosis: true,
+      centralTendon: true, outerUnipennate: true, innerBipennate: true, posteriorUAponeurosis: true,
+      distalRFTendon: true, deepQuadLayers: false, synergists: false,
+    },
+  },
+  tendonSkeleton: {
+    labelZh: '纯腱膜与肌内腱骨架',
+    boneOpacity: 0.55,
+    outerMuscleOpacity: 0.0,
+    outerFibers: false,
+    innerFibers: false,
+    layers: {
+      bones: true, directHead: true, reflectedHead: true, proximalAnteriorAponeurosis: true,
+      centralTendon: true, outerUnipennate: false, innerBipennate: false, posteriorUAponeurosis: true,
+      distalRFTendon: true, deepQuadLayers: false, synergists: false,
+    },
+  },
+  muscleWithinMuscle: {
+    labelZh: '外层单羽状 vs 内层双羽状',
+    boneOpacity: 0.35,
+    outerMuscleOpacity: 0.18,
+    outerFibers: true,
+    innerFibers: true,
+    layers: {
+      bones: true, directHead: true, reflectedHead: true, proximalAnteriorAponeurosis: true,
+      centralTendon: true, outerUnipennate: true, innerBipennate: true, posteriorUAponeurosis: true,
+      distalRFTendon: true, deepQuadLayers: false, synergists: false,
+    },
+  },
+  aclSurgical: {
+    labelZh: '远端三层股四头肌腱与髌上囊',
+    boneOpacity: 0.92,
+    outerMuscleOpacity: 0.32,
+    outerFibers: false,
+    innerFibers: false,
+    layers: {
+      bones: true, directHead: true, reflectedHead: true, proximalAnteriorAponeurosis: true,
+      centralTendon: true, outerUnipennate: true, innerBipennate: false, posteriorUAponeurosis: true,
+      distalRFTendon: true, deepQuadLayers: true, synergists: false,
+    },
+  },
+};
 
 /**
  * Builds the complete multi-layered Rectus Femoris anatomical rig,
@@ -2166,227 +1285,113 @@ export function updateRectusFemorisSystem(rig, worldAnchors, state) {
   layers.axialRingGroup.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), fAx.tangent.clone().negate());
 }
 
-/**
- * Builds the toggleable translucent Simplified Whole-Body Posture Layer + Exercise Mat
- * for the Rehab Lab. Intentionally sets NO `userData.anatomyId` on any mesh so click-to-inspect
- * raycasting passes directly through to the anatomical Right Rectus Femoris & bones.
- */
-export function buildWholeBodyPostureLayer(mats) {
-  const sMat = mats.postureSilhouette;
-  const matSurfaceMat = mats.postureMat;
-  const matAccentMat = mats.postureMatAccent;
 
-  // 1. Upper Body Silhouette (child of pelvisGroup; midline at x = +1.02)
-  const upperBodyGroup = new THREE.Group();
-
-  const lumbar = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.78, 1.45, 16), sMat);
-  lumbar.scale.set(1.25, 1.0, 0.76);
-  lumbar.position.set(1.02, 1.35, -0.10);
-  upperBodyGroup.add(lumbar);
-
-  const thorax = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.72, 2.35, 18), sMat);
-  thorax.scale.set(1.48, 1.0, 0.72);
-  thorax.position.set(1.02, 3.10, -0.06);
-  upperBodyGroup.add(thorax);
-
-  const shoulderBar = new THREE.Mesh(new THREE.CapsuleGeometry(0.30, 2.90, 8, 14), sMat);
-  shoulderBar.rotation.z = Math.PI / 2;
-  shoulderBar.position.set(1.02, 4.30, -0.05);
-  upperBodyGroup.add(shoulderBar);
-
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 0.62, 12), sMat);
-  neck.position.set(1.02, 4.78, -0.02);
-  upperBodyGroup.add(neck);
-
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.56, 18, 14), sMat);
-  head.scale.set(0.86, 1.08, 0.96);
-  head.position.set(1.02, 5.58, 0.04);
-  upperBodyGroup.add(head);
-
-  // Crossed arms over chest (Reverse Nordic standard cue, stays well clear of RF)
-  for (const side of [-1, 1]) {
-    const upperArm = new THREE.Mesh(new THREE.CapsuleGeometry(0.18, 1.45, 6, 12), sMat);
-    upperArm.position.set(1.02 + side * 1.45, 3.60, 0.26);
-    upperArm.rotation.set(-0.55, 0, side * 0.26);
-    upperBodyGroup.add(upperArm);
-
-    const forearm = new THREE.Mesh(new THREE.CapsuleGeometry(0.15, 1.35, 6, 12), sMat);
-    forearm.position.set(1.02 + side * 0.42, 3.12 + (side > 0 ? 0.14 : 0), 0.74);
-    forearm.rotation.set(0.08, 0, Math.PI / 2 - side * 0.22);
-    upperBodyGroup.add(forearm);
+export function setRfOuterMuscleOpacity(viewer, val) {
+  const op = Math.max(0.0, Math.min(1.0, Number(val)));
+  viewer.setModuleState({ outerMuscleOpacity: op });
+  const L = viewer.activeRig?.layers;
+  if (!L) return;
+  L.outerBelly.material.opacity = op;
+  L.outerBelly.material.depthWrite = op > 0.82;
+  L.outerBelly.visible = op > 0.02;
+  if (viewer.structureRegistry.outerUnipennate) {
+    viewer.structureRegistry.outerUnipennate.opacity = op;
   }
+}
 
-  // 2. Contralateral Left Limb (child of limbPoseRoot at x = +2.04, synced to hip/knee angles)
-  const leftHipGroup = new THREE.Group();
-  leftHipGroup.position.set(2.04, 0, 0);
-
-  const leftThigh = new THREE.Mesh(new THREE.CylinderGeometry(0.54, 0.36, 4.05, 16), sMat);
-  leftThigh.position.set(0.08, -2.12, 0.01);
-  leftThigh.rotation.z = 0.028;
-  leftHipGroup.add(leftThigh);
-
-  const leftKnee = new THREE.Mesh(new THREE.SphereGeometry(0.31, 14, 12), sMat);
-  leftKnee.position.set(0.12, -4.25, 0.02);
-  leftHipGroup.add(leftKnee);
-
-  const leftShinGroup = new THREE.Group();
-  leftShinGroup.position.set(0.12, -4.25, 0.02);
-  leftHipGroup.add(leftShinGroup);
-
-  const leftShin = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.20, 3.55, 14), sMat);
-  leftShin.position.set(0, -1.88, -0.02);
-  leftShinGroup.add(leftShin);
-
-  const leftFootPivot = new THREE.Group();
-  leftFootPivot.position.set(0, -3.68, -0.02);
-  leftShinGroup.add(leftFootPivot);
-
-  const leftAnkle = new THREE.Mesh(new THREE.SphereGeometry(0.17, 12, 10), sMat);
-  leftFootPivot.add(leftAnkle);
-
-  const leftFoot = new THREE.Mesh(new THREE.CapsuleGeometry(0.14, 0.72, 6, 12), sMat);
-  leftFoot.scale.set(1.0, 1.0, 0.65);
-  leftFoot.rotation.x = Math.PI / 2;
-  leftFoot.position.set(0, -0.18, 0.36);
-  leftFootPivot.add(leftFoot);
-
-  const leftFootSoleProbe = new THREE.Object3D();
-  leftFootSoleProbe.position.set(0, -0.27, 0.24);
-  leftFootPivot.add(leftFootSoleProbe);
-
-  // 3. Right Ankle / Foot Outline & Resistance Anchor Probe (child of tibiaGroup at distal tibia)
-  const rightFootGroup = new THREE.Group();
-  rightFootGroup.position.set(0.02, -3.68, -0.02);
-
-  const rightFootPivot = new THREE.Group();
-  rightFootGroup.add(rightFootPivot);
-
-  const rightAnkle = new THREE.Mesh(new THREE.SphereGeometry(0.15, 12, 10), sMat);
-  rightFootPivot.add(rightAnkle);
-
-  const rightFoot = new THREE.Mesh(new THREE.CapsuleGeometry(0.13, 0.70, 6, 12), sMat);
-  rightFoot.scale.set(1.0, 1.0, 0.65);
-  rightFoot.rotation.x = Math.PI / 2;
-  rightFoot.position.set(0, -0.18, 0.35);
-  rightFootPivot.add(rightFoot);
-
-  const rightAnkleProbe = new THREE.Object3D();
-  rightFootGroup.add(rightAnkleProbe);
-
-  // Foam shin roller (child of tibiaGroup, visible ONLY for seated leg extension)
-  const shinRollerMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 1.15, 14), matAccentMat);
-  shinRollerMesh.rotation.z = Math.PI / 2;
-  shinRollerMesh.position.set(-0.04, -3.10, 0.30);
-
-  // 4A. Kneeling Exercise Mat (world ground reference at y = -4.56 top surface, propMode='mat')
-  const matGroup = new THREE.Group();
-  const matBoard = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.08, 6.6), matSurfaceMat);
-  matBoard.position.set(1.02, -4.60, -1.75);
-  matBoard.receiveShadow = true;
-  matGroup.add(matBoard);
-
-  const kneePadZone = new THREE.Mesh(new THREE.PlaneGeometry(4.3, 1.25), matAccentMat);
-  kneePadZone.rotation.x = -Math.PI / 2;
-  kneePadZone.position.set(1.02, -4.555, 0.02);
-  matGroup.add(kneePadZone);
-
-  const midlineStrip = new THREE.Mesh(new THREE.PlaneGeometry(0.06, 6.2), matAccentMat);
-  midlineStrip.rotation.x = -Math.PI / 2;
-  midlineStrip.position.set(1.02, -4.553, -1.75);
-  matGroup.add(midlineStrip);
-
-  // 4B. Standing / Split-Stance Platform + Optional Front Shin Support Bar (propMode='floor'|'splitFloor'|'standingBand*')
-  const standingFloorGroup = new THREE.Group();
-  const floorBoard = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.08, 7.6), matSurfaceMat);
-  floorBoard.position.set(1.02, -8.04, 0.45);
-  standingFloorGroup.add(floorBoard);
-
-  const floorCenterLine = new THREE.Mesh(new THREE.PlaneGeometry(0.07, 7.2), matAccentMat);
-  floorCenterLine.rotation.x = -Math.PI / 2;
-  floorCenterLine.position.set(1.02, -7.995, 0.45);
-  standingFloorGroup.add(floorCenterLine);
-
-  const stancePad = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 1.4), matAccentMat);
-  stancePad.rotation.x = -Math.PI / 2;
-  stancePad.position.set(1.02, -7.994, 0.05);
-  standingFloorGroup.add(stancePad);
-
-  const splitSupportProp = new THREE.Group();
-  const supportPost = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 3.0, 12), matSurfaceMat);
-  supportPost.position.set(2.16, -6.50, 4.45);
-  splitSupportProp.add(supportPost);
-  const supportBase = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.08, 1.1), matAccentMat);
-  supportBase.position.set(2.16, -7.96, 4.45);
-  splitSupportProp.add(supportBase);
-  const supportRoller = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 1.0, 12), matAccentMat);
-  supportRoller.rotation.z = Math.PI / 2;
-  supportRoller.position.set(2.16, -5.25, 4.20);
-  splitSupportProp.add(supportRoller);
-  standingFloorGroup.add(splitSupportProp);
-
-  // 4C. Seated Reclined Leg Extension Bench (propMode='bench')
-  const benchGroup = new THREE.Group();
-  const seatPad = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.22, 4.4), matSurfaceMat);
-  seatPad.position.set(1.02, -0.58, 1.75);
-  benchGroup.add(seatPad);
-
-  const seatAccent = new THREE.Mesh(new THREE.PlaneGeometry(3.1, 4.1), matAccentMat);
-  seatAccent.rotation.x = -Math.PI / 2;
-  seatAccent.position.set(1.02, -0.466, 1.75);
-  benchGroup.add(seatAccent);
-
-  const benchFrontLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 7.35, 12), matSurfaceMat);
-  benchFrontLeg.position.set(1.02, -4.32, 3.55);
-  benchGroup.add(benchFrontLeg);
-
-  const benchRearLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 7.35, 12), matSurfaceMat);
-  benchRearLeg.position.set(1.02, -4.32, -0.05);
-  benchGroup.add(benchRearLeg);
-
-  const benchFloorBase = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.10, 5.2), matSurfaceMat);
-  benchFloorBase.position.set(1.02, -7.98, 1.75);
-  benchGroup.add(benchFloorBase);
-
-  const backrestPivot = new THREE.Group();
-  backrestPivot.position.set(1.02, -0.46, -0.42);
-  const backrestPad = new THREE.Mesh(new THREE.BoxGeometry(3.1, 4.1, 0.22), matSurfaceMat);
-  backrestPad.position.set(0, 2.05, -0.50);
-  backrestPivot.add(backrestPad);
-  benchGroup.add(backrestPivot);
-
-  // 4D. Dynamic Resistance Band & Floor/Rear Anchor (propMode='standingBandRear'|'standingBandFloor')
-  const bandMat = new THREE.MeshBasicMaterial({
-    color: 0x38bdf8,
-    transparent: true,
-    opacity: 0.85,
-  });
-  const bandMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.0, 10), bandMat);
-  const bandAnchorMarker = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 10), matAccentMat);
-
+export function createRfRigPlugin() {
   return {
-    upperBodyGroup,
-    leftHipGroup,
-    leftShinGroup,
-    leftFootPivot,
-    leftFootSoleProbe,
-    rightFootGroup,
-    rightFootPivot,
-    rightAnkleProbe,
-    shinRollerMesh,
-    matGroup,
-    standingFloorGroup,
-    splitSupportProp,
-    benchGroup,
-    backrestPivot,
-    bandMesh,
-    bandAnchorMarker,
+    id: 'rectusFemoris',
+    cameraPresets: RF_CAMERA_PRESETS,
+    visualPresets: RF_VISUAL_PRESETS,
+    defaultCameraPreset: 'obliqueFront',
+    defaultVisualPreset: 'xrayCentralTendon',
+    defaultLayers: {
+      directHead: true, reflectedHead: true, proximalAnteriorAponeurosis: true,
+      centralTendon: true, outerUnipennate: true, innerBipennate: true,
+      posteriorUAponeurosis: true, distalRFTendon: true, deepQuadLayers: false,
+      synergists: false, energyFlow: true, axialRing: true,
+    },
+    defaultModuleState: {
+      mtuDeltaPct: 0,
+      kneeFlexDeg: 5,
+      outerMuscleOpacity: 0.24,
+      outerFibersVisible: false,
+      innerFibersVisible: true,
+      activeInjuryId: null,
+      injuryGrade: 2,
+      aclActive: false,
+      aclProgress: 0.12,
+      aclLayerSpread: 0.45,
+      axialLevel: 0.45,
+      energyDirection: 'quasi-static',
+      energyIntensity: 25,
+      movementDangerIntensity: 0,
+      movementVulnerableZone: null,
+      synergistDemands: { iliopsoas: 30, vasti: 35, hamstrings: 30 },
+    },
+    build: buildRectusFemorisSystem,
+    update: updateRectusFemorisSystem,
+    registerStructures(rig, reg) {
+      const L = rig.layers;
+      reg('directHead', [L.directHead], [L.directHead.material]);
+      reg('reflectedHead', [L.reflectedHead], [L.reflectedHead.material]);
+      reg('proximalAnteriorAponeurosis', [L.proximalAnteriorAponeurosis], [L.proximalAnteriorAponeurosis.material]);
+      reg('centralTendon', [L.centralTendon], [L.centralTendon.material]);
+      reg('innerBipennate', [L.innerBipennate], [L.innerBelly.material, L.innerFascicles.material]);
+      reg('outerUnipennate', [L.outerUnipennate], [L.outerBelly.material, L.outerFascicles.material]);
+      reg('posteriorUAponeurosis', [L.posteriorUAponeurosis], [L.posteriorUAponeurosis.material]);
+      reg('distalRFTendon', [L.distalRFTendon], [L.distalRFTendon.material]);
+      reg('patellarTendon', [L.patellarTendon], [L.patellarTendon.material]);
+      reg(
+        'deepQuadLayers',
+        [L.deepVIMuscle, L.intermediateLam, L.vlObliqueWing, L.vmObliqueWing, L.deepVILam],
+        [L.deepVIMuscle.material, L.intermediateLam.material, L.vlObliqueWing.material, L.vmObliqueWing.material, L.deepVILam.material]
+      );
+      reg('suprapatellarPouch', [L.suprapatellarPouch], [L.suprapatellarPouch.material]);
+      reg('iliopsoas', [L.iliopsoasMesh], [L.iliopsoasMesh.material]);
+      reg('vasti', [L.vlMesh, L.vmMesh], [L.vlMesh.material, L.vmMesh.material]);
+      reg('hamstrings', [L.hamstringsMesh], [L.hamstringsMesh.material]);
+    },
+    applyVisualPresetExtras(viewer, preset) {
+      if (preset.outerMuscleOpacity !== undefined) setRfOuterMuscleOpacity(viewer, preset.outerMuscleOpacity);
+      viewer.setModuleState({
+        outerFibersVisible: preset.outerFibers ?? true,
+        innerFibersVisible: preset.innerFibers ?? true,
+      });
+    },
+    setLayerVisibility(viewer, key, vis) {
+      const L = viewer.activeRig?.layers;
+      if (!L) return false;
+      if (key === 'synergists') {
+        L.synergists.visible = vis;
+        ['iliopsoas', 'vasti', 'hamstrings'].forEach((id) => viewer.setStructureVisible(id, vis, false));
+        return true;
+      }
+      if (key === 'energyFlow') {
+        L.energyGroup.visible = vis;
+        return true;
+      }
+      if (key === 'axialRing') {
+        L.axialRingGroup.visible = vis;
+        return true;
+      }
+      return false;
+    },
+    onStructureVisibilityChanged(viewer, id, vis) {
+      if (vis && (id === 'iliopsoas' || id === 'vasti' || id === 'hamstrings')) {
+        viewer.activeRig.layers.synergists.visible = true;
+        viewer.state.layers.synergists = true;
+      }
+    },
+    needsContinuousSync(viewer) {
+      const ms = viewer.state.moduleState;
+      return Boolean(
+        viewer.state.layers.energyFlow ||
+        ms.activeInjuryId ||
+        ms.aclActive ||
+        ms.movementDangerIntensity > 0
+      );
+    },
   };
-}
-
-function clamp(v, min, max) {
-  return Math.max(min, Math.min(max, v));
-}
-
-function lerp(a, b, t) {
-  return a + (b - a) * t;
 }
