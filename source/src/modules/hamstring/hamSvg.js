@@ -331,7 +331,159 @@ export function renderHamRunningProgressionSvg(activeStageId = 'stage1') {
   `;
 }
 
+export function renderFifa11DrillSvg(drillNum) {
+  const n = Number(drillNum);
+  const defs = `<defs><marker id="f11a-${n}" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,1 L9,5 L0,9 z" fill="#38bdf8"/></marker><marker id="f11g-${n}" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,1 L9,5 L0,9 z" fill="#10b981"/></marker><marker id="f11r-${n}" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,1 L9,5 L0,9 z" fill="#f87171"/></marker></defs>`;
+  const cones = (xs, y1 = 18, y2 = 66) =>
+    xs.map((x) => `<polygon points="${x},${y1 - 4} ${x - 4},${y1 + 3} ${x + 4},${y1 + 3}" fill="#f59e0b"/><polygon points="${x},${y2 - 4} ${x - 4},${y2 + 3} ${x + 4},${y2 + 3}" fill="#f59e0b"/>`).join('');
+
+  const art = {
+    1: `${cones([26, 66, 106, 146, 186])}
+      <line x1="26" y1="35" x2="188" y2="35" stroke="#10b981" stroke-width="2" marker-end="url(#f11g-${n})"/>
+      <line x1="186" y1="51" x2="24" y2="51" stroke="#38bdf8" stroke-width="2" stroke-dasharray="4 3" marker-end="url(#f11a-${n})"/>
+      <circle cx="52" cy="35" r="4" fill="#e2e8f0"/><circle cx="132" cy="51" r="4" fill="#38bdf8"/>
+      <text x="110" y="13" text-anchor="middle" font-size="8" fill="#94a3b8">6–10 对标志筒 (间距 5–6 m)</text>
+      <text x="110" y="79" text-anchor="middle" font-size="7.5" fill="#10b981">去程慢跑热身 · 返程渐进提速</text>`,
+
+    2: `${cones([32, 92, 152, 192], 22, 62)}
+      <line x1="22" y1="42" x2="198" y2="42" stroke="#38bdf8" stroke-width="1.5" stroke-dasharray="3 3" marker-end="url(#f11a-${n})"/>
+      <circle cx="62" cy="30" r="5" fill="#e2e8f0"/>
+      <path d="M62,36 L62,47 M62,41 L74,35 L78,44" stroke="#e2e8f0" stroke-width="2" fill="none" stroke-linecap="round"/>
+      <path d="M69,31 A12,12 0 0,1 83,42" stroke="#10b981" stroke-width="1.8" fill="none" marker-end="url(#f11g-${n})"/>
+      <circle cx="122" cy="30" r="5" fill="#e2e8f0"/>
+      <path d="M122,36 L122,47 M122,41 L110,35 L106,44" stroke="#e2e8f0" stroke-width="2" fill="none" stroke-linecap="round"/>
+      <path d="M115,31 A12,12 0 0,0 101,42" stroke="#10b981" stroke-width="1.8" fill="none" marker-end="url(#f11g-${n})"/>
+      <text x="110" y="12" text-anchor="middle" font-size="8" fill="#10b981" font-weight="700">提膝外旋打开髋关节 (左右交替)</text>`,
+
+    3: `${cones([32, 92, 152, 192], 22, 62)}
+      <line x1="22" y1="42" x2="198" y2="42" stroke="#38bdf8" stroke-width="1.5" stroke-dasharray="3 3" marker-end="url(#f11a-${n})"/>
+      <circle cx="72" cy="30" r="5" fill="#e2e8f0"/>
+      <path d="M72,36 L72,47 M72,41 L86,36 L82,47" stroke="#e2e8f0" stroke-width="2" fill="none" stroke-linecap="round"/>
+      <path d="M90,41 A13,13 0 0,0 74,29" stroke="#a78bfa" stroke-width="1.8" fill="none" marker-end="url(#f11a-${n})"/>
+      <circle cx="136" cy="30" r="5" fill="#e2e8f0"/>
+      <path d="M136,36 L136,47 M136,41 L122,36 L126,47" stroke="#e2e8f0" stroke-width="2" fill="none" stroke-linecap="round"/>
+      <path d="M118,41 A13,13 0 0,1 134,29" stroke="#a78bfa" stroke-width="1.8" fill="none" marker-end="url(#f11a-${n})"/>
+      <text x="110" y="12" text-anchor="middle" font-size="8" fill="#a78bfa" font-weight="700">外侧抬腿内旋收髋 (左右交替)</text>`,
+
+    4: `${cones([42, 110, 178], 18, 66)}
+      <path d="M42,18 L92,38 A18,18 0 1,1 128,46 L178,66" stroke="#38bdf8" stroke-width="1.8" fill="none" marker-end="url(#f11a-${n})"/>
+      <path d="M42,66 L92,46 A18,18 0 1,1 128,38 L178,18" stroke="#10b981" stroke-width="1.8" fill="none" stroke-dasharray="3 2" marker-end="url(#f11g-${n})"/>
+      <circle cx="110" cy="42" r="14" stroke="#94a3b8" stroke-width="1" stroke-dasharray="2 2" fill="none"/>
+      <circle cx="96" cy="42" r="3.8" fill="#e2e8f0"/><circle cx="124" cy="42" r="3.8" fill="#38bdf8"/>
+      <text x="110" y="79" text-anchor="middle" font-size="7.5" fill="#94a3b8">90° 侧滑汇合 · 低重心绕伴 360° 回位</text>`,
+
+    5: `${cones([42, 178], 20, 66)}
+      <path d="M46,66 L96,42" stroke="#38bdf8" stroke-width="1.7" fill="none" marker-end="url(#f11a-${n})"/>
+      <path d="M174,66 L124,42" stroke="#10b981" stroke-width="1.7" fill="none" marker-end="url(#f11g-${n})"/>
+      <path d="M98,38 Q110,16 106,36" stroke="#f59e0b" stroke-width="1.8" fill="none"/>
+      <path d="M122,38 Q110,16 114,36" stroke="#f59e0b" stroke-width="1.8" fill="none"/>
+      <circle cx="103" cy="27" r="4.5" fill="#e2e8f0"/><circle cx="117" cy="27" r="4.5" fill="#38bdf8"/>
+      <text x="110" y="13" text-anchor="middle" font-size="7.8" fill="#f59e0b" font-weight="700">横跳轻触肩 · 双足屈膝落地防内扣</text>
+      <text x="110" y="79" text-anchor="middle" font-size="7.3" fill="#10b981">✓ 落地稳定不晃动</text>`,
+
+    6: `${cones([28, 82, 136, 190], 22, 62)}
+      <line x1="28" y1="36" x2="132" y2="36" stroke="#10b981" stroke-width="2.2" marker-end="url(#f11g-${n})"/>
+      <line x1="132" y1="49" x2="86" y2="49" stroke="#f87171" stroke-width="2" stroke-dasharray="3 2" marker-end="url(#f11r-${n})"/>
+      <line x1="86" y1="36" x2="188" y2="36" stroke="#10b981" stroke-width="2.2" marker-end="url(#f11g-${n})"/>
+      <text x="80" y="15" text-anchor="middle" font-size="7.6" fill="#10b981" font-weight="700">前冲 2 筒 →</text>
+      <text x="109" y="76" text-anchor="middle" font-size="7.6" fill="#f87171" font-weight="700">← 快速后退 1 筒 · 小步快频</text>`,
+
+    7: `<line x1="18" y1="67" x2="202" y2="67" stroke="#475569" stroke-width="2"/>
+      <line x1="48" y1="48" x2="146" y2="48" stroke="#10b981" stroke-width="1.4" stroke-dasharray="4 2"/>
+      <circle cx="48" cy="40" r="6" fill="#e2e8f0"/>
+      <line x1="56" y1="44" x2="108" y2="47" stroke="#e2e8f0" stroke-width="5" stroke-linecap="round"/>
+      <polyline points="62,46 62,65 80,65" stroke="#38bdf8" stroke-width="3.2" fill="none" stroke-linejoin="round"/>
+      <line x1="108" y1="47" x2="162" y2="65" stroke="#94a3b8" stroke-width="3.5" stroke-linecap="round"/>
+      <line x1="108" y1="47" x2="170" y2="33" stroke="#f87171" stroke-width="4" stroke-linecap="round"/>
+      <path d="M168,54 L170,38" stroke="#10b981" stroke-width="1.8" fill="none" marker-end="url(#f11g-${n})"/>
+      <text x="110" y="14" text-anchor="middle" font-size="8" fill="#10b981" font-weight="700">耳–肩–髋–膝共线 · 抬腿 10–15 cm 不塌腰</text>
+      <text x="172" y="26" text-anchor="middle" font-size="7" fill="#f87171">BFlh/臀肌</text>`,
+
+    8: `<line x1="18" y1="67" x2="202" y2="67" stroke="#475569" stroke-width="2"/>
+      <circle cx="52" cy="28" r="6" fill="#e2e8f0"/>
+      <line x1="58" y1="34" x2="168" y2="64" stroke="#e2e8f0" stroke-width="4.5" stroke-linecap="round"/>
+      <polyline points="62,38 62,65 78,65" stroke="#38bdf8" stroke-width="3" fill="none" stroke-linejoin="round"/>
+      <line x1="112" y1="49" x2="172" y2="36" stroke="#a78bfa" stroke-width="3.5" stroke-linecap="round"/>
+      <path d="M104,48 L104,28" stroke="#10b981" stroke-width="1.6" fill="none" stroke-dasharray="2 2" marker-end="url(#f11g-${n})"/>
+      <path d="M166,53 L172,41" stroke="#a78bfa" stroke-width="1.6" fill="none" marker-end="url(#f11a-${n})"/>
+      <text x="116" y="14" text-anchor="middle" font-size="8" fill="#a78bfa" font-weight="700">侧链直线支撑 · L2 提放髋 / L3 抬上腿</text>`,
+
+    9: `<line x1="14" y1="68" x2="206" y2="68" stroke="#475569" stroke-width="2"/>
+      <line x1="106" y1="66" x2="156" y2="66" stroke="#94a3b8" stroke-width="4.5" stroke-linecap="round"/>
+      <line x1="106" y1="66" x2="132" y2="26" stroke="#f87171" stroke-width="5" stroke-linecap="round"/>
+      <circle cx="137" cy="18" r="6" fill="#e2e8f0"/>
+      <circle cx="114" cy="54" r="2.2" fill="#ef4444"/><circle cx="121" cy="43" r="2.2" fill="#ef4444"/><circle cx="128" cy="32" r="2.2" fill="#ef4444"/>
+      <circle cx="176" cy="40" r="5" fill="#38bdf8"/>
+      <polyline points="175,46 173,65 150,64" stroke="#38bdf8" stroke-width="3.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M114,22 A46,46 0 0,0 74,48" stroke="#10b981" stroke-width="2" fill="none" marker-end="url(#f11g-${n})"/>
+      <text x="58" y="34" text-anchor="middle" font-size="7.5" fill="#10b981" font-weight="700">控速前倾离心</text>
+      <text x="172" y="29" text-anchor="middle" font-size="7" fill="#38bdf8">同伴稳按脚踝</text>
+      <text x="108" y="79" text-anchor="middle" font-size="7.2" fill="#f87171">Fig.2 肩–髋–膝保持直线 (禁折髋代偿)</text>`,
+
+    10: `<line x1="20" y1="68" x2="200" y2="68" stroke="#475569" stroke-width="2"/>
+      <line x1="68" y1="20" x2="68" y2="68" stroke="#10b981" stroke-width="1.2" stroke-dasharray="3 2"/>
+      <circle cx="68" cy="20" r="5.5" fill="#e2e8f0"/>
+      <line x1="68" y1="27" x2="68" y2="45" stroke="#e2e8f0" stroke-width="4" stroke-linecap="round"/>
+      <polyline points="68,45 64,56 68,67" stroke="#e2e8f0" stroke-width="3.2" fill="none"/>
+      <polyline points="68,45 80,50 76,60" stroke="#94a3b8" stroke-width="2.6" fill="none"/>
+      <circle cx="84" cy="34" r="4.5" fill="#f59e0b"/>
+      <line x1="94" y1="34" x2="144" y2="34" stroke="#38bdf8" stroke-width="1.6" stroke-dasharray="3 2" marker-end="url(#f11a-${n})"/>
+      <circle cx="162" cy="20" r="5.5" fill="#38bdf8"/>
+      <line x1="162" y1="27" x2="162" y2="45" stroke="#38bdf8" stroke-width="4" stroke-linecap="round"/>
+      <line x1="162" y1="45" x2="162" y2="67" stroke="#38bdf8" stroke-width="3.2"/>
+      <text x="115" y="13" text-anchor="middle" font-size="7.8" fill="#10b981" font-weight="700">L1 持球 · L2 抛接球 · L3 抗推扰</text>
+      <text x="115" y="79" text-anchor="middle" font-size="7.3" fill="#94a3b8">膝对准脚尖 · 微屈不内扣</text>`,
+
+    11: `<line x1="18" y1="68" x2="202" y2="68" stroke="#475569" stroke-width="2"/>
+      <circle cx="102" cy="18" r="5.5" fill="#e2e8f0"/>
+      <line x1="100" y1="25" x2="90" y2="44" stroke="#e2e8f0" stroke-width="4.5" stroke-linecap="round"/>
+      <polyline points="90,44 126,46 128,67" stroke="#f87171" stroke-width="3.8" fill="none" stroke-linejoin="round"/>
+      <polyline points="90,44 74,64 56,66" stroke="#94a3b8" stroke-width="3.2" fill="none" stroke-linejoin="round"/>
+      <text x="139" y="45" font-size="7.5" fill="#10b981" font-weight="700">≈90°</text>
+      <text x="72" y="54" font-size="7.5" fill="#94a3b8">≈90°</text>
+      <path d="M104,24 L104,40" stroke="#38bdf8" stroke-width="1.3" stroke-dasharray="2 2"/>
+      <text x="110" y="79" text-anchor="middle" font-size="7.4" fill="#f87171">前腿髋膝 90°/90° · 禁膝内扣 (可 3D 透视)</text>`,
+
+    12: `<line x1="18" y1="68" x2="202" y2="68" stroke="#475569" stroke-width="2"/>
+      <path d="M40,64 Q58,14 76,64" stroke="#10b981" stroke-width="2" fill="none" marker-end="url(#f11g-${n})"/>
+      <text x="58" y="13" text-anchor="middle" font-size="7.2" fill="#10b981">L1 纵跳</text>
+      <path d="M92,64 Q122,26 146,64" stroke="#38bdf8" stroke-width="2" fill="none" marker-end="url(#f11a-${n})"/>
+      <text x="120" y="25" text-anchor="middle" font-size="7.2" fill="#38bdf8">L2 1m 侧跳</text>
+      <path d="M174,34 L174,60 M161,47 L187,47" stroke="#f59e0b" stroke-width="2.2"/>
+      <path d="M164,37 L184,57 M184,37 L164,57" stroke="#a78bfa" stroke-width="1.3" stroke-dasharray="2 2"/>
+      <text x="174" y="25" text-anchor="middle" font-size="7.2" fill="#f59e0b">L3 十字跳</text>
+      <text x="110" y="79" text-anchor="middle" font-size="7.3" fill="#94a3b8">前脚掌轻柔屈髋屈膝落地缓冲 · 禁内扣</text>`,
+
+    13: `<rect x="20" y="24" width="180" height="22" rx="4" fill="#1e293b" stroke="#334155"/>
+      <rect x="20" y="24" width="142" height="22" rx="4" fill="#f59e0b" fill-opacity="0.72"/>
+      <line x1="28" y1="35" x2="188" y2="35" stroke="#fffbeb" stroke-width="2" marker-end="url(#f11a-${n})"/>
+      <text x="90" y="38" text-anchor="middle" font-size="8.5" fill="#0f172a" font-weight="700">75%–80% 最大速度横穿球场</text>
+      <text x="110" y="15" text-anchor="middle" font-size="8" fill="#fbbf24" font-weight="700">跨场中高速跑 · 节奏平顺 × 2 组</text>
+      <text x="110" y="65" text-anchor="middle" font-size="7.5" fill="#94a3b8">衔接低速热身与高速冲刺暴露</text>`,
+
+    14: `<line x1="16" y1="66" x2="204" y2="66" stroke="#475569" stroke-width="2"/>
+      <path d="M26,64 Q62,22 98,64 Q134,22 170,64" stroke="#38bdf8" stroke-width="2.2" fill="none" marker-end="url(#f11a-${n})"/>
+      <circle cx="96" cy="24" r="5" fill="#e2e8f0"/>
+      <polyline points="96,30 100,44 114,40 112,56" stroke="#10b981" stroke-width="3" fill="none" stroke-linejoin="round"/>
+      <text x="110" y="13" text-anchor="middle" font-size="8" fill="#38bdf8" font-weight="700">高抬膝大步跨跳 · 异侧大幅摆臂</text>
+      <text x="110" y="79" text-anchor="middle" font-size="7.3" fill="#94a3b8">前脚掌缓冲 · 前腿不越中线、不膝内扣</text>`,
+
+    15: `<path d="M20,62 L82,42" stroke="#10b981" stroke-width="2.2" marker-end="url(#f11g-${n})"/>
+      <circle cx="88" cy="40" r="6" fill="#ef4444" fill-opacity="0.88"/>
+      <path d="M94,38 L186,18" stroke="#f87171" stroke-width="2.5" marker-end="url(#f11r-${n})"/>
+      <text x="48" y="66" text-anchor="middle" font-size="7.3" fill="#10b981">慢跑 4–5 步</text>
+      <text x="88" y="56" text-anchor="middle" font-size="7" fill="#fca5a5" font-weight="700">外脚制动</text>
+      <text x="150" y="17" text-anchor="middle" font-size="7.6" fill="#f87171" font-weight="700">变向冲刺 5–7 步 (80–90%)</text>
+      <text x="110" y="79" text-anchor="middle" font-size="7.3" fill="#94a3b8">减速踩停严防膝内扣 · 模拟实战切入</text>`,
+  };
+
+  return `<svg viewBox="0 0 220 84" width="100%" height="78" role="img" aria-label="FIFA 11+ 动作 #${n} 示意图">${defs}${art[n] || art[1]}</svg>`;
+}
+
 export function getHamRefShort(rk) {
   const r = HAM_REFERENCES[rk];
-  return r ? `${r.authors.split(',')[0].split(' ')[0]} ${r.year}` : rk;
+  if (!r) return rk;
+  const firstAuthor = r.authors.split(',')[0].trim();
+  const surname = firstAuthor.replace(/\s+[A-Z]{1,4}\.?$/, '').trim() || firstAuthor.split(' ')[0];
+  return `${surname} ${r.year}`;
 }

@@ -550,11 +550,13 @@ export class LowerLimbViewer {
         mode === 'supineMat' ||
         mode === 'bridgeMat' ||
         mode === 'sliderMat' ||
-        mode === 'hipThrustBench';
+        mode === 'hipThrustBench' ||
+        mode === 'plankMat';
       rp.supineMatGroup.visible = show && isSupine;
       rp.bridgeBoxMesh.visible = show && mode === 'bridgeMat';
       rp.supineSliderDisc.visible = show && mode === 'sliderMat';
       rp.hipThrustBench.visible = show && mode === 'hipThrustBench';
+      rp.plankForearmPad.visible = show && mode === 'plankMat';
       rp.romanChairGroup.visible = show && mode === 'romanChair45';
       const hasBand = mode === 'standingBandRear' || mode === 'standingBandFloor';
       rp.bandMesh.visible = show && hasBand;
@@ -699,6 +701,13 @@ export class LowerLimbViewer {
       this.limbPoseRoot.position.set(0, 0.35, 0.0);
       rp.rightFootPivot.rotation.x = 0.22;
       rp.leftFootPivot.rotation.x = 0.22;
+    } else if (this.state.poseExtra.pinPronePlank && rp) {
+      rp.leftFootPivot.rotation.x = -0.35;
+      rp.rightFootPivot.rotation.x = -0.20;
+      this.limbPoseRoot.updateMatrixWorld(true);
+      const lFootW = rp.leftFootSoleProbe.getWorldPosition(new THREE.Vector3());
+      this.limbPoseRoot.position.y += -0.76 - lFootW.y;
+      this.limbPoseRoot.position.z += -4.8 - lFootW.z;
     } else if (this.state.poseExtra.pinHeelOnBridgeBox && rp) {
       this.limbPoseRoot.updateMatrixWorld(true);
       const heelWorld = rp.rightFootSoleProbe.getWorldPosition(new THREE.Vector3());
@@ -741,6 +750,10 @@ export class LowerLimbViewer {
       if (mode === 'hipThrustBench') {
         const shoulderW = rp.shoulderBackProbe.getWorldPosition(new THREE.Vector3());
         rp.hipThrustBench.position.set(1.02, -0.125, shoulderW.z - 0.55);
+      }
+      if (mode === 'plankMat') {
+        const shoulderW = rp.shoulderBackProbe.getWorldPosition(new THREE.Vector3());
+        rp.plankForearmPad.position.set(1.02, -0.73, shoulderW.z);
       }
       if (mode === 'romanChair45') {
         const ankleW = rp.rightAnkleProbe.getWorldPosition(new THREE.Vector3());

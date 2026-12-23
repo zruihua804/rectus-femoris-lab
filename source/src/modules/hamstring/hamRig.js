@@ -36,10 +36,11 @@ export const HAM_CAMERA_PRESETS = {
   rehabNordic: { pos: [-11.8, -0.7, -4.6], target: [0.35, -1.7, 0.7] },
   rehabStand: { pos: [-14.4, -1.2, -5.2], target: [0.35, -2.6, 0.5] },
   rehabSupine: { pos: [-14.2, 2.6, 1.8], target: [0.35, 1.2, 0.6] },
-  rehabSlider: { pos: [-14.6, 2.4, 3.6], target: [0.35, 0.8, 1.8] },
+  rehabSlider: { pos: [-16.6, 2.8, 3.8], target: [0.35, 0.6, 1.4] },
   rehabHipThrust: { pos: [-14.2, 2.2, 3.0], target: [0.35, 0.4, 1.2] },
-  rehabBridge: { pos: [-14.8, 2.5, 3.8], target: [0.35, 0.9, 2.1] },
+  rehabBridge: { pos: [-16.8, 2.8, 4.0], target: [0.35, 0.7, 1.6] },
   rehabHipExt45: { pos: [-14.6, 0.6, -4.0], target: [0.35, -1.2, -1.2] },
+  rehabPlank: { pos: [-15.2, 2.6, 0.2], target: [0.35, 0.1, 0.6] },
 };
 
 export const HAM_VISUAL_PRESETS = {

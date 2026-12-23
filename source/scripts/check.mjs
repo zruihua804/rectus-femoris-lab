@@ -82,6 +82,8 @@ import {
   updateHamstringSystem,
 } from '../src/modules/hamstring/hamRig.js';
 import {
+  getHamRefShort,
+  renderFifa11DrillSvg,
   renderHamAxialCrossSectionSvg,
   renderHamBiomechCurveSvg,
   renderHamRehabCurveSvg,
@@ -772,7 +774,7 @@ for (const mId of Object.keys(HAM_MOVEMENT_CYCLES)) {
     assert.ok(Number.isFinite(ev.muscles.bflh.mtuDeltaPct) && Number.isFinite(ev.muscles.bfsh.mtuDeltaPct), `NaN in ham movement ${mId}`);
   }
 }
-assert.equal(HAM_REHAB_ORDER.length, 9, 'Expected 9 Hamstring rehab exercises');
+assert.equal(HAM_REHAB_ORDER.length, 11, 'Expected 11 Hamstring rehab/prevention exercises');
 for (const exId of HAM_REHAB_ORDER) {
   const ex = HAM_REHAB_EXERCISES[exId];
   assert.ok(ex && ex.contrastControl, `Missing Hamstring rehab exercise spec: ${exId}`);
@@ -818,12 +820,27 @@ assert.equal(hCellCount, 9, 'Expected 9 cells in Hickey 3×3 matrix');
 assert.equal(HAM_RUNNING_PROGRESSION.stages.length, 3, 'Expected 3 running progression stages');
 assert.equal(HAM_SECONDARY_PREVENTION.rtsGates.length, 4, 'Expected 4 RTS gates');
 
+// walkingLunge forward lean (18°) stretches BFlh more than upright (2°)
+const lunge18 = evaluateHamRehabExerciseAt('walkingLunge', 0.50, { paramVal: 18 });
+const lunge2 = evaluateHamRehabExerciseAt('walkingLunge', 0.50, { paramVal: 2 });
+assert.ok(lunge18.muscles.bflh.mtuDeltaPct > lunge2.muscles.bflh.mtuDeltaPct + 2, 'Forward-lean lunge (18°) must stretch BFlh more than upright lunge (2°)');
+
 // Chapter 42 Prevention Suite (Bizzini & Silvers-Granelli 2025)
 const fifaCount =
   HAM_PREVENTION_PROGRAM.fifa11Plus.part1.exercises.length +
   HAM_PREVENTION_PROGRAM.fifa11Plus.part2.exercises.length +
   HAM_PREVENTION_PROGRAM.fifa11Plus.part3.exercises.length;
 assert.equal(fifaCount, 15, 'FIFA 11+ must contain all 15 exercises across 3 parts');
+const fifaSvgSet = new Set();
+for (let d = 1; d <= 15; d++) {
+  const svg = renderFifa11DrillSvg(d);
+  assert.ok(svg.includes('<svg') && svg.includes('</svg>'), `Invalid FIFA 11+ SVG for drill #${d}`);
+  fifaSvgSet.add(svg);
+}
+assert.equal(fifaSvgSet.size, 15, 'All 15 FIFA 11+ vector diagrams must be unique');
+assert.equal(getHamRefShort('vanDerHorst2015'), 'van der Horst 2015');
+assert.equal(getHamRefShort('vanDyk2019'), 'van Dyk 2019');
+assert.equal(getHamRefShort('vanDerMade2015'), 'van der Made 2015');
 assert.equal(HAM_PREVENTION_PROGRAM.nheProtocols.danish.rows.length, 6, 'Danish NHE protocol must have 6 rows');
 assert.equal(HAM_PREVENTION_PROGRAM.nheProtocols.dutch.rows.length, 6, 'Dutch NHE protocol must have 6 rows');
 assert.equal(HAM_PREVENTION_PROGRAM.implementationTable.length, 2, 'Table 3 must cover 2 levels of play');
@@ -1051,6 +1068,7 @@ const clearanceTests = [
   { id: 'hipThrust', phases: [0.0, 0.48] },
   { id: 'longLeverBridge', phases: [0.0, 0.48] },
   { id: 'hipExt45', phases: [0.0, 0.48] },
+  { id: 'plankLegLift', phases: [0.0, 0.50] },
 ];
 const matTopY = -0.80;
 for (const ct of clearanceTests) {
@@ -1110,11 +1128,25 @@ for (const ct of clearanceTests) {
       cRoot.updateMatrixWorld(true);
       const iy = cIschial.getWorldPosition(new THREE.Vector3()).y;
       assert.ok(Number.isFinite(iy) && iy > -1.0, `${ct.id} p=${ph}: invalid Roman chair ischialY ${iy}`);
+    } else if (ex.pinPronePlank) {
+      cRP.leftFootPivot.rotation.x = -0.35;
+      cRP.rightFootPivot.rotation.x = -0.20;
+      cRoot.updateMatrixWorld(true);
+      const lFootW = cRP.leftFootSoleProbe.getWorldPosition(new THREE.Vector3());
+      cRoot.position.y += -0.76 - lFootW.y;
+      cRoot.position.z += -4.8 - lFootW.z;
+      cRoot.updateMatrixWorld(true);
+      const iy = cIschial.getWorldPosition(new THREE.Vector3()).y;
+      const rFootW = cRP.rightFootSoleProbe.getWorldPosition(new THREE.Vector3());
+      const lFootAfter = cRP.leftFootSoleProbe.getWorldPosition(new THREE.Vector3());
+      assert.ok(Math.abs(lFootAfter.y - -0.76) < 0.04, `${ct.id} p=${ph}: left supporting foot drifted to ${lFootAfter.y.toFixed(3)}`);
+      assert.ok(iy > 0.0, `${ct.id} p=${ph}: prone plank ischialY ${iy.toFixed(3)} too low`);
+      assert.ok(rFootW.y >= matTopY + 0.02, `${ct.id} p=${ph}: lifted working foot ${rFootW.y.toFixed(3)} clipped mat`);
     }
   }
 }
 
 console.log(`✓ Hamstring 3D rig verified across ${hamTestCases.length} poses: BFlh belly ${hExcursion.deepShort.bflhBelly.toFixed(2)}→${hExcursion.stretchPeak.bflhBelly.toFixed(2)} (${bflhBulge.toFixed(2)}x bulge), tendons near-constant (BFlhProx ${(bflhProxVar*100).toFixed(1)}%, BFlhDist ${(bflhDistVar*100).toFixed(1)}%, STCord ${(stCordVar*100).toFixed(1)}%, SMProx ${(smProxVar*100).toFixed(1)}%)`);
-console.log(`✓ Zero-clipping supine contact solver & 45° Roman chair verified across 5 rehab exercises`);
-console.log(`✓ BFsh monoarticular zero-hip-lever invariance, Hickey 2022a 3×3 matrix (9 exercises), FIFA 11+ (15 drills) & NHE tables, 100m running SVG & all 31 Hamstring citations (total ${Object.keys(ALL_REFERENCES).length} refs) verified\n`);
+console.log(`✓ Zero-clipping supine contact solver, prone plank & 45° Roman chair verified across 6 rehab exercises`);
+console.log(`✓ BFsh monoarticular zero-hip-lever invariance, Hickey 2022a 3×3 matrix (11 exercises), FIFA 11+ (15 bespoke SVGs) & NHE tables, 100m running SVG & all 31 Hamstring citations (total ${Object.keys(ALL_REFERENCES).length} refs) verified\n`);
 console.log('ALL CHECKS PASSED SUCCESSFULLY.');

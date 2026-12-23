@@ -37,6 +37,8 @@ import {
   setHamMuscleOpacity,
 } from './hamRig.js';
 import {
+  getHamRefShort,
+  renderFifa11DrillSvg,
   renderHamAxialCrossSectionSvg,
   renderHamBiomechCurveSvg,
   renderHamRehabCurveSvg,
@@ -551,7 +553,7 @@ export function createHamstringModule() {
           <p style="font-size:12.5px;margin:8px 0;">${tabContent}</p>
           ${renderHamAxialCrossSectionSvg(inj.defaultSectionLevel, inj.id, null, state.injuryGrade)}
           <div class="ref-chips" style="margin-top:8px;">
-            ${inj.refs.map((rk) => `<button class="ref-chip" data-open-ref="${rk}">${HAM_REFERENCES[rk]?.authors.split(',')[0].split(' ')[0] || rk} ${HAM_REFERENCES[rk]?.year || ''}</button>`).join('')}
+            ${inj.refs.map((rk) => `<button class="ref-chip" data-open-ref="${rk}">${getHamRefShort(rk)}</button>`).join('')}
           </div>
         </div>
         <div class="sec-card">
@@ -595,6 +597,7 @@ export function createHamstringModule() {
                     <span class="fifa-en">${item.titleEn}</span>
                     ${item.doseZh ? `<span class="fifa-dose">${item.doseZh}</span>` : ''}
                   </div>
+                  <div class="fifa-svg-box">${renderFifa11DrillSvg(item.num)}</div>
                   ${item.cueZh ? `<p class="fifa-cue">${item.cueZh}</p>` : ''}
                   ${item.tiers ? `
                     <div class="fifa-tier-grid">
@@ -606,7 +609,7 @@ export function createHamstringModule() {
                       `).join('')}
                     </div>
                   ` : ''}
-                  ${item.linkedExerciseId ? `<button class="speed-pill active" style="margin-top:5px;" data-hm-launch-nhe="0">在 3D 视口演示北欧挺 (NHE) →</button>` : ''}
+                  ${item.linkedExerciseId ? `<button class="speed-pill active" style="margin-top:5px;" data-hm-launch-ex="${item.linkedExerciseId}">${item.launchLabelZh || '在 3D 视口透视演示 →'}</button>` : ''}
                 </div>
               `).join('')}
             </div>
@@ -646,7 +649,7 @@ export function createHamstringModule() {
               ${HAM_PREVENTION_PROGRAM.evidenceBoundariesZh.map((pt) => `• ${pt}`).join('<br/>')}
             </div>
             <div class="ref-chips" style="margin-top:8px;">
-              ${['bizzini2025', 'thorborg2017', 'petersen2011', 'vanDerHorst2015', 'ekstrand2022nhe', 'edouard2023'].map((rk) => `<button class="ref-chip" data-open-ref="${rk}">${HAM_REFERENCES[rk]?.authors.split(',')[0].split(' ')[0] || rk} ${HAM_REFERENCES[rk]?.year || ''}</button>`).join('')}
+              ${['bizzini2025', 'thorborg2017', 'petersen2011', 'vanDerHorst2015', 'ekstrand2022nhe', 'edouard2023'].map((rk) => `<button class="ref-chip" data-open-ref="${rk}">${getHamRefShort(rk)}</button>`).join('')}
             </div>
           </div>
         `;
@@ -711,7 +714,7 @@ export function createHamstringModule() {
         </div>
 
         <div class="sec-card">
-          <div class="sec-title">9 个核心 3D 训练动作切换</div>
+          <div class="sec-title">11 个核心 3D 训练与预防动作切换</div>
           <div class="btn-grid rehab-ex-grid-3">
             ${HAM_REHAB_ORDER.map((id) => {
               const item = HAM_REHAB_EXERCISES[id];
@@ -752,7 +755,7 @@ export function createHamstringModule() {
           <div id="hm-rehab-svg-host">${renderHamRehabCurveSvg(ex.id, state.rehabProgress, state.rehabParamVal, { band: ex.curveBand, shortZh: ex.shortZh })}</div>
           <div class="callout-box emerald" id="hm-rehab-active-phase" style="margin-top:6px;"></div>
           <div class="ref-chips" style="margin-top:8px;">
-            ${ex.refs.map((rk) => `<button class="ref-chip" data-open-ref="${rk}">${HAM_REFERENCES[rk]?.authors.split(',')[0].split(' ')[0] || rk} ${HAM_REFERENCES[rk]?.year || ''}</button>`).join('')}
+            ${ex.refs.map((rk) => `<button class="ref-chip" data-open-ref="${rk}">${getHamRefShort(rk)}</button>`).join('')}
           </div>
         </div>
         <div class="sec-card">
@@ -788,7 +791,7 @@ export function createHamstringModule() {
             ${HAM_SECONDARY_PREVENTION.preventionPoints.map((pt) => `• ${pt}`).join('<br/>')}
           </div>
           <div class="ref-chips" style="margin-top:8px;">
-            ${['ito2025', 'hickey2022rehab', 'kocak2023', 'shah2022', 'martin2022cpg'].map((rk) => `<button class="ref-chip" data-open-ref="${rk}">${HAM_REFERENCES[rk]?.authors.split(',')[0].split(' ')[0] || rk} ${HAM_REFERENCES[rk]?.year || ''}</button>`).join('')}
+            ${['ito2025', 'hickey2022rehab', 'kocak2023', 'shah2022', 'martin2022cpg'].map((rk) => `<button class="ref-chip" data-open-ref="${rk}">${getHamRefShort(rk)}</button>`).join('')}
           </div>
         </div>
       `;
@@ -823,7 +826,7 @@ export function createHamstringModule() {
         </div>
         ${renderHamAxialCrossSectionSvg(proc.id === 'stHarvest' ? 0.88 : 0.10, proc.id === 'avulsionRepair' ? 'proximalAvulsion' : null, proc.id, 4)}
         <div class="ref-chips" style="margin-top:8px;">
-          ${proc.refs.map((rk) => `<button class="ref-chip" data-open-ref="${rk}">${HAM_REFERENCES[rk]?.authors.split(',')[0].split(' ')[0] || rk} ${HAM_REFERENCES[rk]?.year || ''}</button>`).join('')}
+          ${proc.refs.map((rk) => `<button class="ref-chip" data-open-ref="${rk}">${getHamRefShort(rk)}</button>`).join('')}
         </div>
       </div>
     `;
@@ -980,6 +983,25 @@ export function createHamstringModule() {
       b.addEventListener('click', () => {
         state.activeNheTable = b.dataset.hmNhetbl;
         ctx.renderRightPanel();
+      });
+    });
+    panelEl.querySelectorAll('[data-hm-launch-ex]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const exId = b.dataset.hmLaunchEx;
+        const ex = HAM_REHAB_EXERCISES[exId];
+        if (!ex) return;
+        state.rehabSubTab = 'rehab';
+        state.rehabExerciseId = ex.id;
+        if (ex.id === 'nordic') state.activeHickeyCellId = 'ekf2';
+        state.rehabParamVal = ex.contrastControl.defaultVal;
+        state.rehabProgress = ex.peakProgress;
+        state.rehabPlaying = false;
+        applyRehabPose();
+        ctx.viewer.setCameraPreset(ex.cameraPreset);
+        ctx.syncCameraButtons(ex.cameraPreset);
+        ctx.syncPlaybackBar();
+        ctx.renderRightPanel();
+        ctx.updateMiniTelemetry();
       });
     });
     panelEl.querySelectorAll('[data-hm-launch-nhe]').forEach((b) => {

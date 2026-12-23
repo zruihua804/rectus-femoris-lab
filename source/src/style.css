@@ -555,6 +555,18 @@ body.theme-light .mode-nav {
   line-height: 1.38;
 }
 
+.fifa-svg-box {
+  margin: 5px 0;
+  border-radius: 7px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  background: rgba(8, 15, 28, 0.62);
+}
+
+body.theme-light .fifa-svg-box {
+  background: rgba(241, 245, 249, 0.95);
+}
+
 .fifa-tier-grid {
   display: grid;
   gap: 4px;

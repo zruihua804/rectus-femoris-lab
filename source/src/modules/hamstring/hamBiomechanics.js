@@ -610,6 +610,68 @@ export function evaluateHamRehabExerciseAt(exerciseId, progress01, opts = {}) {
     };
   }
 
+  if (exerciseId === 'plankLegLift') {
+    const pelvicSagDeg = param ?? 0;
+    const kf = [
+      { t: 0.0, hip: 0, ratio: 0 },
+      { t: 0.44, hip: -18, ratio: 1 },
+      { t: 0.62, hip: -18, ratio: 1 },
+      { t: 1.0, hip: 0, ratio: 0 },
+    ];
+    const s = sampleCycleKeyframes(kf, p, ['hip', 'ratio']);
+    const bio = solveHamstringBiomechanics({
+      hipFlexDeg: s.hip,
+      kneeFlexDeg: 6,
+      pelvicTiltDeg: pelvicSagDeg * s.ratio,
+      activationContext: 'passive',
+    });
+    const baseBio = solveHamstringBiomechanics({ hipFlexDeg: s.hip, kneeFlexDeg: 6, pelvicTiltDeg: 0 });
+    return {
+      ...bio,
+      progress: p,
+      baselineMtuPct: baseBio.muscles.bflh.mtuDeltaPct,
+      poseExtra: {
+        propMode: 'plankMat',
+        pinPronePlank: true,
+        bodyLeanDeg: 82,
+        leftHipFlexDeg: 0,
+        leftKneeFlexDeg: 4,
+      },
+    };
+  }
+
+  if (exerciseId === 'walkingLunge') {
+    const trunkLeanDeg = param ?? 18;
+    const kf = [
+      { t: 0.0, hip: 8, knee: 10, lHip: -4, lKnee: 10, d: 0 },
+      { t: 0.45, hip: 74, knee: 86, lHip: -24, lKnee: 82, d: 1 },
+      { t: 0.60, hip: 74, knee: 86, lHip: -24, lKnee: 82, d: 1 },
+      { t: 1.0, hip: 8, knee: 10, lHip: -4, lKnee: 10, d: 0 },
+    ];
+    const s = sampleCycleKeyframes(kf, p, ['hip', 'knee', 'lHip', 'lKnee', 'd']);
+    const leanAmt = trunkLeanDeg * s.d;
+    const effHip = clamp(s.hip + (trunkLeanDeg - 10) * 0.65 * s.d, 0, 96);
+    const bio = solveHamstringBiomechanics({
+      hipFlexDeg: effHip,
+      kneeFlexDeg: s.knee,
+      pelvicTiltDeg: leanAmt * 0.25,
+      activationContext: s.d > 0.6 ? 'stretch' : 'passive',
+    });
+    const baseBio = solveHamstringBiomechanics({ hipFlexDeg: s.hip, kneeFlexDeg: s.knee, pelvicTiltDeg: 0 });
+    return {
+      ...bio,
+      progress: p,
+      baselineMtuPct: baseBio.muscles.bflh.mtuDeltaPct,
+      poseExtra: {
+        propMode: 'floor',
+        pinRightFootToFloor: true,
+        bodyLeanDeg: leanAmt,
+        leftHipFlexDeg: s.lHip,
+        leftKneeFlexDeg: s.lKnee,
+      },
+    };
+  }
+
   // Default: Nordic Hamstring Exercise (NHE)
   const hipCompDeg = param ?? 0;
   const kf = [

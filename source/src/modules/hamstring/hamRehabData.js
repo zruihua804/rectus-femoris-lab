@@ -269,6 +269,8 @@ export const HAM_REHAB_ORDER = [
   'asklingExtender',
   'asklingDiver',
   'asklingGlider',
+  'plankLegLift',
+  'walkingLunge',
 ];
 
 export const HAM_REHAB_EXERCISES = {
@@ -674,6 +676,96 @@ export const HAM_REHAB_EXERCISES = {
     ],
     refs: ['ito2025', 'hickey2022rehab', 'martin2022cpg'],
   },
+
+  plankLegLift: {
+    id: 'plankLegLift',
+    shortZh: '平板单腿抬起',
+    badgeZh: 'FIFA 11+ #7 · 核心腰盆控制',
+    sourceBadgeZh: '预防依据 (Bizzini 2025 / 11+)',
+    titleZh: '前臂平板单腿抬起 (The Bench · One Leg Lift)',
+    titleEn: 'Prone Forearm Plank with Alternating Hip Extension',
+    cameraPreset: 'rehabPlank',
+    peakProgress: 0.50,
+    peakBtnLabelZh: '定格抬腿保持 (50%)',
+    paperBasisZh: '【预防依据】Sports Injuries 2025 第 42 章（FIFA 11+ #7）核心稳定性基础动作：通过仰面/俯卧抗伸展控制骨盆前倾与腰椎塌陷，为高速冲刺摆动末期提供稳定近端支点（Bizzini 2025 / Thorborg 2017）。',
+    demoBoundaryZh: '【自制教学示意】三维俯卧支撑垫面与“0° 中立锁腰盆 vs +16° 塌腰前倾代偿”滑块为教学几何模型。',
+    curveBand: { start: 0.14, end: 0.62, labelZh: '单腿伸髋核心抗塌陷' },
+    contrastControl: {
+      labelZh: '骨盆前倾/塌腰代偿（0° 中立稳定 vs +16° 塌腰代偿）',
+      min: 0,
+      max: 18,
+      step: 2,
+      unit: '°',
+      defaultVal: 0,
+      presetALabelZh: '中立锁腰盆 (0°)',
+      presetAVal: 0,
+      presetBLabelZh: '塌腰前倾 (+16°)',
+      presetBVal: 16,
+      explainZh: '平板抬腿时若核心失守出现骨盆前倾塌腰，不仅削弱臀大肌与腹横肌发力，还会在直膝伸髋位无意拉高 BFlh 近端坐骨张力！',
+    },
+    postureCuesZh: [
+      '前臂肘部位于肩正下方，双足前脚掌稳踩地面，维持耳-肩-髋-踝成直线。',
+      '收紧腹壁与臀部，缓慢将一侧腿直膝抬离地面约 10–15 cm（髋轻度后伸 -18°）。',
+      '严防骨盆侧翻或腰椎下塌，交替保持 20–30 s 或 2 s 动态交替。',
+    ],
+    observationTipsZh: [
+      '开启「透视肌腱与神经」观察抬腿侧后侧链：',
+      '① 对比「0° 中立」与「+16° 塌腰前倾」，直观看到骨盆前倾如何牵拉近端 BFlh/ST 联合腱与坐骨神经；',
+      '② 因全程接近直膝（6°），四块肌腹同时呈现清晰等长稳定形态。',
+    ],
+    phases: [
+      { range: [0.0, 0.14], nameZh: 'Ⅰ. 前臂支撑中立位 (0%–14%)', descZh: '双肩下沉、核心收紧锁定腰盆直线。' },
+      { range: [0.14, 0.44], nameZh: 'Ⅱ. 控速直膝抬腿 (14%–44%)', descZh: '臀大肌主导轻度伸髋，避免代偿旋盆。' },
+      { range: [0.44, 0.62], nameZh: 'Ⅲ. 等长悬空控制 (44%–62%)', descZh: '核心抗伸展稳定保持后侧链张力。' },
+      { range: [0.62, 1.0], nameZh: 'Ⅳ. 控速落回交替 (62%–100%)', descZh: '平稳放回前脚掌准备换侧。' },
+    ],
+    refs: ['bizzini2025', 'thorborg2017', 'kellis2018'],
+  },
+
+  walkingLunge: {
+    id: 'walkingLunge',
+    shortZh: '行进弓步 Lunge',
+    badgeZh: 'FIFA 11+ #11 · 髋膝协同预防',
+    sourceBadgeZh: '预防依据 (Bizzini 2025 / 11+)',
+    titleZh: '行进弓步 / 单腿深蹲 (Squats · Walking Lunges)',
+    titleEn: 'Anterior-Step Lunge with Hip-Lean Biomechanics',
+    cameraPreset: 'rehabStand',
+    peakProgress: 0.50,
+    peakBtnLabelZh: '定格 90°/90° 低点 (50%)',
+    paperBasisZh: '【预防依据】Sports Injuries 2025 第 42 章（FIFA 11+ #11 L2/L3）下肢协同力量动作：前侧跨步屈髋屈膝 90°/90° 兼顾臀大肌、股四头肌与腘绳肌闭链离心控制，预防膝内扣与步态失稳（Bizzini 2025 / Bourne 2018）。',
+    demoBoundaryZh: '【自制教学示意】三维站立地面与“18° 躯干前倾髋主导 vs 2° 直立膝主导”对照滑块为教学示意模型。',
+    curveBand: { start: 0.14, end: 0.60, labelZh: '前腿闭链屈髋离心' },
+    contrastControl: {
+      labelZh: '躯干前倾角（18° 髋主导强化后链 vs 2° 直立膝主导）',
+      min: 0,
+      max: 26,
+      step: 2,
+      unit: '°',
+      defaultVal: 18,
+      presetALabelZh: '前倾髋主导 18°',
+      presetAVal: 18,
+      presetBLabelZh: '直立膝主导 2°',
+      presetBVal: 2,
+      explainZh: '躯干前倾 18° 使前侧支撑腿有效屈髋显著加大，从而更充分募集双关节 BFlh 与 SM 分担减速负荷；直立 2° 则负荷更偏向前侧股四头肌。',
+    },
+    postureCuesZh: [
+      '慢速均匀向前迈步，前腿全掌稳踩，缓慢下蹲至髋膝约 90°/90°。',
+      '保持膝关节正对脚尖严防内扣，上体与骨盆水平稳定不侧晃。',
+      '由前腿臀肌、股四头肌与腘绳肌协同蹬伸站起衔接下一步。',
+    ],
+    observationTipsZh: [
+      '在 50% 最低点切换「18° 前倾」与「2° 直立」：',
+      '① 重点观察双关节 BFlh/ST/SM 随躯干前倾明显进一步拉长；',
+      '② 单关节 BFsh（深紫红）因前腿膝角不变而长度完全保持恒定！',
+    ],
+    phases: [
+      { range: [0.0, 0.14], nameZh: 'Ⅰ. 迈步直立定位 (0%–14%)', descZh: '确立足-膝-髋中立对齐力线。' },
+      { range: [0.14, 0.45], nameZh: 'Ⅱ. 闭链下蹲离心 (14%–45%)', descZh: '前腿同步屈髋屈膝吸收冲击。' },
+      { range: [0.45, 0.60], nameZh: 'Ⅲ. 90°/90° 稳定停留 (45%–60%)', descZh: '严控膝不内扣与骨盆水平。' },
+      { range: [0.60, 1.0], nameZh: 'Ⅳ. 后链协同推起 (60%–100%)', descZh: '髋膝同步伸直完成闭链发力。' },
+    ],
+    refs: ['bizzini2025', 'thorborg2017', 'bourne2018'],
+  },
 };
 
 // Sports Injuries 2025 Ch. 42 (Bizzini & Silvers-Granelli 2025, pp. 621–632, DOI 10.1007/978-3-031-58351-3_339)
@@ -703,6 +795,8 @@ export const HAM_PREVENTION_PROGRAM = {
           num: 7,
           titleZh: '平板支撑系列',
           titleEn: 'The Bench',
+          linkedExerciseId: 'plankLegLift',
+          launchLabelZh: '3D 透视演示 · 平板单腿抬起 →',
           tiers: [
             { level: 'L1', nameZh: '静态平板支撑', cueZh: '前臂撑地躯干成直线不塌腰，维持 20–30 s × 3 组。' },
             { level: 'L2', nameZh: '交替抬腿支撑', cueZh: '交替抬腿各保持 2 s，连续 40–60 s × 3 组。' },
@@ -724,6 +818,7 @@ export const HAM_PREVENTION_PROGRAM = {
           titleZh: '北欧挺腘绳肌离心',
           titleEn: 'Hamstrings (NHE)',
           linkedExerciseId: 'nordic',
+          launchLabelZh: '3D 透视演示 · 北欧挺 (NHE) →',
           tiers: [
             { level: 'L1', nameZh: '初级（Beginner）', cueZh: '同伴稳按脚踝，肩-髋-膝共线缓慢前倾缓冲落地，3–5 次/60 s × 1 组。' },
             { level: 'L2', nameZh: '中级（Intermediate）', cueZh: '全程锁定骨盆中立位控制下放，7–10 次/60 s × 1 组。' },
@@ -744,6 +839,8 @@ export const HAM_PREVENTION_PROGRAM = {
           num: 11,
           titleZh: '深蹲/弓步系列',
           titleEn: 'Squats',
+          linkedExerciseId: 'walkingLunge',
+          launchLabelZh: '3D 透视演示 · 行进弓步 →',
           tiers: [
             { level: 'L1', nameZh: '深蹲提踵', cueZh: '屈髋屈膝至 90° 后较快站起并提踵慢落，30 s × 2 组。' },
             { level: 'L2', nameZh: '行进弓步', cueZh: '前腿屈髋屈膝 90° 不内扣，每侧约 10 次 × 2 组。' },

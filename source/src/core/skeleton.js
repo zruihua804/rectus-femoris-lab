@@ -639,6 +639,10 @@ export function buildWholeBodyPostureLayer(mats) {
   hipThrustBench.position.set(1.02, -0.125, -3.5);
   supineMatGroup.add(hipThrustBench);
 
+  const plankForearmPad = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.14, 0.72), matAccentMat);
+  plankForearmPad.position.set(1.02, -0.73, 5.2);
+  supineMatGroup.add(plankForearmPad);
+
   // 45° Roman Chair / Hyperextension Bench (anterior thigh/pelvis support; leaves posterior hamstrings clear)
   const romanChairGroup = new THREE.Group();
   const romanBase = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.12, 8.2), matSurfaceMat);
@@ -702,6 +706,7 @@ export function buildWholeBodyPostureLayer(mats) {
     bridgeBoxMesh,
     supineSliderDisc,
     hipThrustBench,
+    plankForearmPad,
     romanChairGroup,
     romanFootGroup,
     bandMesh,
