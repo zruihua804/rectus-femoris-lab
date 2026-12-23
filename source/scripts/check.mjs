@@ -69,9 +69,12 @@ import {
   HAM_SURGICAL_MODULE,
 } from '../src/modules/hamstring/hamClinicalData.js';
 import {
+  HAM_HICKEY_PROGRESSION,
   HAM_REHAB_EXERCISES,
   HAM_REHAB_ORDER,
   HAM_REHAB_PHASES,
+  HAM_RUNNING_PROGRESSION,
+  HAM_SECONDARY_PREVENTION,
 } from '../src/modules/hamstring/hamRehabData.js';
 import {
   buildHamstringSystem,
@@ -83,6 +86,7 @@ import {
   renderHamRehabCurveSvg,
   renderHamRtsComparisonSvg,
   renderHamRtsTimelineSvg,
+  renderHamRunningProgressionSvg,
 } from '../src/modules/hamstring/hamSvg.js';
 import { ALL_REFERENCES } from '../src/platform/references.js';
 
@@ -767,27 +771,56 @@ for (const mId of Object.keys(HAM_MOVEMENT_CYCLES)) {
     assert.ok(Number.isFinite(ev.muscles.bflh.mtuDeltaPct) && Number.isFinite(ev.muscles.bfsh.mtuDeltaPct), `NaN in ham movement ${mId}`);
   }
 }
-assert.equal(HAM_REHAB_ORDER.length, 6, 'Expected 6 Hamstring rehab exercises');
+assert.equal(HAM_REHAB_ORDER.length, 9, 'Expected 9 Hamstring rehab exercises');
 for (const exId of HAM_REHAB_ORDER) {
   const ex = HAM_REHAB_EXERCISES[exId];
   assert.ok(ex && ex.contrastControl, `Missing Hamstring rehab exercise spec: ${exId}`);
+  for (let i = 0; i < 20; i++) {
+    const ev = evaluateHamRehabExerciseAt(exId, i / 20, { paramVal: ex.contrastControl.defaultVal });
+    assert.ok(Number.isFinite(ev.muscles.bflh.mtuDeltaPct) && Number.isFinite(ev.poseExtra.bodyLeanDeg), `NaN in ham rehab ${exId} sample ${i}`);
+  }
   const rA = evaluateHamRehabExerciseAt(exId, ex.peakProgress, { paramVal: ex.contrastControl.presetAVal });
   const rB = evaluateHamRehabExerciseAt(exId, ex.peakProgress, { paramVal: ex.contrastControl.presetBVal });
   assert.ok(Number.isFinite(rA.muscles.bflh.mtuDeltaPct) && Number.isFinite(rB.muscles.bflh.mtuDeltaPct), `NaN in ham rehab ${exId}`);
+  for (const rk of ex.refs) assert.ok(HAM_REFERENCES[rk], `Broken ref ${rk} in ham rehab ${exId}`);
 }
 // RDL straight-knee stretches BFlh more than bent-knee
 const rdl14 = evaluateHamRehabExerciseAt('rdl', 0.50, { paramVal: 14 });
 const rdl48 = evaluateHamRehabExerciseAt('rdl', 0.50, { paramVal: 48 });
 assert.ok(rdl14.muscles.bflh.mtuDeltaPct > rdl48.muscles.bflh.mtuDeltaPct + 4, 'Straight-knee RDL (14°) must lengthen BFlh more than bent-knee RDL (48°)');
 
+// hipExt45 BFsh monoarticular zero-hip-lever invariance across the hinge at fixed knee angle
+const h45Top = evaluateHamRehabExerciseAt('hipExt45', 0.0, { paramVal: 10 });
+const h45Bot = evaluateHamRehabExerciseAt('hipExt45', 0.50, { paramVal: 10 });
+assert.equal(h45Top.muscles.bfsh.mtuDeltaPct, h45Bot.muscles.bfsh.mtuDeltaPct, 'hipExt45 BFsh length must remain invariant during hip hinge at fixed knee angle!');
+assert.ok(h45Bot.muscles.bflh.mtuDeltaPct > h45Top.muscles.bflh.mtuDeltaPct + 12, 'hipExt45 BFlh must lengthen substantially at bottom hinge');
+
+// hipThrust (92° knee) keeps BFlh significantly shorter than rdl (14° knee) at peak excursion
+const htPeak = evaluateHamRehabExerciseAt('hipThrust', 0.48, { paramVal: 92 });
+assert.ok(htPeak.muscles.bflh.mtuDeltaPct + 15 < rdl14.muscles.bflh.mtuDeltaPct, 'Short-length hipThrust (92° knee) must keep BFlh far shorter than RDL (14° knee)');
+
+// Hickey 2022a / Ito 2025 3×3 strength progression matrix & running progression
+assert.equal(HAM_HICKEY_PROGRESSION.tracks.length, 3, 'Expected 3 Hickey 2022a strength tracks');
+let hCellCount = 0;
+for (const tr of HAM_HICKEY_PROGRESSION.tracks) {
+  assert.equal(tr.levels.length, 3, `Expected 3 levels on track ${tr.id}`);
+  for (const lv of tr.levels) {
+    hCellCount += 1;
+    assert.ok(HAM_REHAB_EXERCISES[lv.linkedExerciseId], `Broken linkedExerciseId ${lv.linkedExerciseId} in Hickey cell ${lv.id}`);
+  }
+}
+assert.equal(hCellCount, 9, 'Expected 9 cells in Hickey 3×3 matrix');
+assert.equal(HAM_RUNNING_PROGRESSION.stages.length, 3, 'Expected 3 running progression stages');
+assert.equal(HAM_SECONDARY_PREVENTION.rtsGates.length, 4, 'Expected 4 RTS gates');
+
 // 6c. Clinical data, references & unified platform registry
 const hamRefKeys = Object.keys(HAM_REFERENCES);
-assert.ok(hamRefKeys.length >= 20, `Expected >= 20 Hamstring references, got ${hamRefKeys.length}`);
+assert.ok(hamRefKeys.length >= 25, `Expected >= 25 Hamstring references, got ${hamRefKeys.length}`);
 for (const r of Object.values(HAM_REFERENCES)) {
   assert.ok(r.doi && r.doi.includes('10.'), `Invalid DOI for ${r.id}`);
-  assert.ok(r.pmid && /^\d+$/.test(r.pmid), `Invalid PMID for ${r.id}`);
+  assert.ok(r.pmid === null ? r.id === 'ito2025' : /^\d+$/.test(r.pmid), `Invalid PMID for ${r.id}`);
 }
-assert.ok(Object.keys(ALL_REFERENCES).length >= 55, `Expected >= 55 total unified references, got ${Object.keys(ALL_REFERENCES).length}`);
+assert.equal(Object.keys(ALL_REFERENCES).length, 64, `Expected 64 total unified references, got ${Object.keys(ALL_REFERENCES).length}`);
 assert.ok(Object.keys(HAM_ANATOMY_INFO).length >= 20, 'Expected >= 20 Hamstring anatomy entries');
 assert.equal(HAM_INJURY_PATTERNS.length, 7, 'Expected 7 Hamstring injury patterns');
 assert.equal(ASKLING_TYPES.length, 2, 'Expected Askling Type I & II definitions');
@@ -813,6 +846,9 @@ assert.ok(renderHamRtsComparisonSvg('bflhProxMtj').includes('<svg'), 'Invalid Ha
 for (const exId of HAM_REHAB_ORDER) {
   const ex = HAM_REHAB_EXERCISES[exId];
   assert.ok(renderHamRehabCurveSvg(exId, ex.peakProgress, ex.contrastControl.presetBVal, { band: ex.curveBand, shortZh: ex.shortZh }).includes('<svg'), `Invalid Ham rehab SVG for ${exId}`);
+}
+for (const stId of ['stage1', 'stage2', 'stage3']) {
+  assert.ok(renderHamRunningProgressionSvg(stId).includes('<svg'), `Invalid Ham running progression SVG for ${stId}`);
 }
 
 // 6e. Headless Three.js 3D Hamstring Rig Verification (Origins, Insertions, Constant Tendons, Bulge, No NaNs)
@@ -978,5 +1014,5 @@ assert.ok(bflhBellyDelta / Math.max(1e-4, bflhTotalDelta) >= 0.90, 'BFlh belly m
 assert.ok(bflhBulge >= 1.25, `BFlh volume-conserving bulge too small (${bflhBulge.toFixed(2)}x)`);
 
 console.log(`✓ Hamstring 3D rig verified across ${hamTestCases.length} poses: BFlh belly ${hExcursion.deepShort.bflhBelly.toFixed(2)}→${hExcursion.stretchPeak.bflhBelly.toFixed(2)} (${bflhBulge.toFixed(2)}x bulge), tendons near-constant (BFlhProx ${(bflhProxVar*100).toFixed(1)}%, BFlhDist ${(bflhDistVar*100).toFixed(1)}%, STCord ${(stCordVar*100).toFixed(1)}%, SMProx ${(smProxVar*100).toFixed(1)}%)`);
-console.log(`✓ BFsh monoarticular zero-hip-lever invariance & all 20 new Hamstring citations (total ${Object.keys(ALL_REFERENCES).length} refs) verified\n`);
+console.log(`✓ BFsh monoarticular zero-hip-lever invariance, Hickey 2022a 3×3 matrix (9 exercises), 100m running SVG & all 25 Hamstring citations (total ${Object.keys(ALL_REFERENCES).length} refs) verified\n`);
 console.log('ALL CHECKS PASSED SUCCESSFULLY.');

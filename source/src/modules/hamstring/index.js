@@ -21,10 +21,13 @@ import {
   solveHamstringBiomechanics,
 } from './hamBiomechanics.js';
 import {
+  HAM_HICKEY_PROGRESSION,
   HAM_REHAB_EXERCISES,
   HAM_REHAB_META,
   HAM_REHAB_ORDER,
   HAM_REHAB_PHASES,
+  HAM_RUNNING_PROGRESSION,
+  HAM_SECONDARY_PREVENTION,
   HAM_STRENGTH_MATRIX,
 } from './hamRehabData.js';
 import {
@@ -38,6 +41,7 @@ import {
   renderHamRehabCurveSvg,
   renderHamRtsComparisonSvg,
   renderHamRtsTimelineSvg,
+  renderHamRunningProgressionSvg,
 } from './hamSvg.js';
 
 const HAM_LAYER_CONFIGS = [
@@ -142,6 +146,8 @@ export function createHamstringModule() {
     showRtsOverview: false,
     rehabPhaseId: 'lengthenedLoad',
     rehabExerciseId: 'nordic',
+    activeHickeyCellId: 'ekf2',
+    activeRunStageId: 'stage1',
     rehabProgress: 0.56,
     rehabPlaying: true,
     rehabSpeed: 0.4,
@@ -557,6 +563,9 @@ export function createHamstringModule() {
       const ex = HAM_REHAB_EXERCISES[state.rehabExerciseId] || HAM_REHAB_EXERCISES.nordic;
       const phase = HAM_REHAB_PHASES.find((p) => p.id === state.rehabPhaseId) || HAM_REHAB_PHASES[1];
       const cc = ex.contrastControl;
+      const allHCells = HAM_HICKEY_PROGRESSION.tracks.flatMap((t) => t.levels.map((lv) => ({ ...lv, trackTitleZh: t.titleZh, color: t.color })));
+      const activeHCell = allHCells.find((c) => c.id === state.activeHickeyCellId) || allHCells[1];
+      const activeRunStage = HAM_RUNNING_PROGRESSION.stages.find((s) => s.id === state.activeRunStageId) || HAM_RUNNING_PROGRESSION.stages[0];
       return `
         <div class="sec-card">
           <div class="sec-title">循证腘绳肌康复实验室</div>
@@ -578,9 +587,39 @@ export function createHamstringModule() {
             `).join('')}
           </div>
         </div>
+
         <div class="sec-card">
-          <div class="sec-title">6 个核心 3D 训练动作切换</div>
-          <div class="btn-grid">
+          <div class="sec-title">Sports Injuries 2025（第 43 章）· 3×3 力量渐进矩阵（Hickey 2022a）</div>
+          <p class="sec-sub" style="margin-bottom:6px;">${HAM_HICKEY_PROGRESSION.sourceLabelZh}</p>
+          <div class="pain-gate-bar">全活动度完成且疼痛 ≤ 4/10 → 各轨独立进阶</div>
+          <div class="hickey-matrix-wrap">
+            ${HAM_HICKEY_PROGRESSION.tracks.map((tr) => `
+              <div class="hickey-track-row">
+                <div class="hickey-track-label" style="border-left:3px solid ${tr.color};">
+                  <strong>${tr.titleZh}</strong> <span>${tr.titleEn}</span>
+                </div>
+                <div class="hickey-matrix-track">
+                  ${tr.levels.map((lv) => `
+                    <button class="hickey-cell ${lv.id === activeHCell.id ? 'active' : ''}" style="--track-color:${tr.color}" data-hm-hcell="${lv.id}">
+                      <span class="hickey-lvl">${lv.levelNum} 阶</span>
+                      <span class="hickey-var">${lv.variantsZh.map((v) => v.split('（')[0]).join(' / ')}</span>
+                    </button>
+                  `).join('')}
+                </div>
+              </div>
+            `).join('')}
+          </div>
+          <div class="callout-box emerald" style="margin-top:7px;">
+            <strong>${activeHCell.trackTitleZh} · ${activeHCell.titleZh}</strong>（${activeHCell.titleEn}）<br/>
+            <span style="font-size:10.5px;">动作变式：${activeHCell.variantsZh.join('；')}</span><br/>
+            <span style="font-size:10.5px;color:var(--text-muted);">${activeHCell.clinicalCueZh}</span>
+          </div>
+          <p class="sec-sub" style="margin:5px 0 0;">${HAM_HICKEY_PROGRESSION.ruleZh}</p>
+        </div>
+
+        <div class="sec-card">
+          <div class="sec-title">9 个核心 3D 训练动作切换</div>
+          <div class="btn-grid rehab-ex-grid-3">
             ${HAM_REHAB_ORDER.map((id) => {
               const item = HAM_REHAB_EXERCISES[id];
               return `<button class="choice-btn ${id === ex.id ? 'active' : ''}" data-hm-rex="${id}">${item.shortZh}</button>`;
@@ -619,11 +658,45 @@ export function createHamstringModule() {
           <p class="sec-sub" style="margin:4px 0 8px;">${cc.explainZh}</p>
           <div id="hm-rehab-svg-host">${renderHamRehabCurveSvg(ex.id, state.rehabProgress, state.rehabParamVal, { band: ex.curveBand, shortZh: ex.shortZh })}</div>
           <div class="callout-box emerald" id="hm-rehab-active-phase" style="margin-top:6px;"></div>
+          <div class="ref-chips" style="margin-top:8px;">
+            ${ex.refs.map((rk) => `<button class="ref-chip" data-open-ref="${rk}">${HAM_REFERENCES[rk]?.authors.split(',')[0].split(' ')[0] || rk} ${HAM_REFERENCES[rk]?.year || ''}</button>`).join('')}
+          </div>
         </div>
         <div class="sec-card">
           <div class="sec-title">动作要领与“定长肌腱 / 收缩肌腹”观察</div>
           <ul class="info-list">${ex.postureCuesZh.map((c) => `<li>${c}</li>`).join('')}</ul>
           <div class="callout-box" style="margin-top:6px;">${ex.observationTipsZh.join('<br/>')}</div>
+        </div>
+
+        <div class="sec-card">
+          <div class="sec-title">100 m 三阶段渐进跑与冲刺恢复（Fig. 5 · Hickey 2022a）</div>
+          <p class="sec-sub" style="margin-bottom:6px;">${HAM_RUNNING_PROGRESSION.entryGateZh}</p>
+          <div class="seg-tabs" style="margin-bottom:6px;">
+            ${HAM_RUNNING_PROGRESSION.stages.map((st, idx) => `
+              <button class="seg-btn ${st.id === activeRunStage.id ? 'active' : ''}" data-hm-runstage="${st.id}">阶段 ${idx + 1}</button>
+            `).join('')}
+          </div>
+          ${renderHamRunningProgressionSvg(activeRunStage.id)}
+          <div class="callout-box" style="margin-top:6px;border-left:3px solid ${activeRunStage.color};">
+            <strong>${activeRunStage.titleZh}</strong><br/>
+            <span style="font-size:11px;">${activeRunStage.zonesZh}</span><br/>
+            <span style="font-size:10.5px;color:var(--text-muted);">${activeRunStage.gateZh}</span>
+          </div>
+          <p class="sec-sub" style="margin:6px 0 3px;">${HAM_RUNNING_PROGRESSION.workloadRuleZh}</p>
+          <p class="sec-sub" style="margin:0;">${HAM_RUNNING_PROGRESSION.agilityNoteZh}</p>
+        </div>
+
+        <div class="sec-card">
+          <div class="sec-title">重返运动门禁、改良 H-Test 与二级预防（Ito 2025 · Fig. 6）</div>
+          <ul class="info-list">
+            ${HAM_SECONDARY_PREVENTION.rtsGates.map((g) => `<li><strong>${g.titleZh}：</strong>${g.descZh}</li>`).join('')}
+          </ul>
+          <div class="callout-box warn" style="margin-top:7px;">
+            ${HAM_SECONDARY_PREVENTION.preventionPoints.map((pt) => `• ${pt}`).join('<br/>')}
+          </div>
+          <div class="ref-chips" style="margin-top:8px;">
+            ${['ito2025', 'hickey2022rehab', 'kocak2023', 'shah2022', 'martin2022cpg'].map((rk) => `<button class="ref-chip" data-open-ref="${rk}">${HAM_REFERENCES[rk]?.authors.split(',')[0].split(' ')[0] || rk} ${HAM_REFERENCES[rk]?.year || ''}</button>`).join('')}
+          </div>
         </div>
       `;
     }
@@ -800,6 +873,33 @@ export function createHamstringModule() {
     panelEl.querySelectorAll('[data-hm-rphase]').forEach((b) => {
       b.addEventListener('click', () => {
         state.rehabPhaseId = b.dataset.hmRphase;
+        ctx.renderRightPanel();
+      });
+    });
+    panelEl.querySelectorAll('[data-hm-hcell]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const cellId = b.dataset.hmHcell;
+        const allCells = HAM_HICKEY_PROGRESSION.tracks.flatMap((t) => t.levels);
+        const cell = allCells.find((c) => c.id === cellId);
+        if (!cell) return;
+        state.activeHickeyCellId = cellId;
+        const ex = HAM_REHAB_EXERCISES[cell.linkedExerciseId];
+        if (ex) {
+          state.rehabExerciseId = ex.id;
+          state.rehabParamVal = ex.contrastControl.defaultVal;
+          state.rehabProgress = ex.peakProgress;
+          applyRehabPose();
+          ctx.viewer.setCameraPreset(ex.cameraPreset);
+          ctx.syncCameraButtons(ex.cameraPreset);
+          ctx.syncPlaybackBar();
+        }
+        ctx.renderRightPanel();
+        ctx.updateMiniTelemetry();
+      });
+    });
+    panelEl.querySelectorAll('[data-hm-runstage]').forEach((b) => {
+      b.addEventListener('click', () => {
+        state.activeRunStageId = b.dataset.hmRunstage;
         ctx.renderRightPanel();
       });
     });

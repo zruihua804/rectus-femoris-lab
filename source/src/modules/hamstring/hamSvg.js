@@ -272,6 +272,65 @@ export function renderHamRehabCurveSvg(exerciseId, progress01, contrastVal, meta
   `;
 }
 
+export function renderHamRunningProgressionSvg(activeStageId = 'stage1') {
+  const s1 = activeStageId === 'stage1';
+  const s2 = activeStageId === 'stage2';
+  const s3 = activeStageId === 'stage3';
+  const dim = 0.42;
+
+  return `
+    <div class="svg-frame">
+      <svg viewBox="0 0 360 190" width="100%" height="186" role="img" aria-label="Hickey 2022a 100 m 三阶段渐进跑速度与分区示意">
+        <!-- Semicircular velocity gauge (center 180, 74, radius 56) -->
+        <path d="M124,74 A56,56 0 0,1 180,18 L180,74 Z" fill="#10b981" fill-opacity="${s1 ? 0.85 : dim}" stroke="#0f172a" stroke-width="1.2"/>
+        <path d="M180,18 A56,56 0 0,1 225.3,41.1 L180,74 Z" fill="#f59e0b" fill-opacity="${s2 ? 0.88 : dim}" stroke="#0f172a" stroke-width="1.2"/>
+        <path d="M225.3,41.1 A56,56 0 0,1 236,74 L180,74 Z" fill="#ef4444" fill-opacity="${s3 ? 0.90 : dim}" stroke="#0f172a" stroke-width="1.2"/>
+        <circle cx="180" cy="74" r="32" fill="#0f172a"/>
+        <text x="180" y="69" text-anchor="middle" font-size="8.2" fill="#e2e8f0" font-weight="700">最大速度</text>
+        <text x="180" y="80" text-anchor="middle" font-size="7.5" fill="#94a3b8">% MSS</text>
+        <text x="116" y="76" text-anchor="end" font-size="8" fill="#94a3b8">0%</text>
+        <text x="180" y="12" text-anchor="middle" font-size="8" fill="#10b981" font-weight="700">50%</text>
+        <text x="234" y="38" font-size="8" fill="#f59e0b" font-weight="700">80%</text>
+        <text x="242" y="76" font-size="8" fill="#ef4444" font-weight="700">100%</text>
+
+        <!-- Stage 1: 20m / 60m / 20m -->
+        <g opacity="${s1 ? 1 : 0.62}">
+          <text x="10" y="106" font-size="8.5" fill="${s1 ? '#34d399' : '#94a3b8'}" font-weight="700">阶段 1 · ≤50% MSS</text>
+          <text x="350" y="106" text-anchor="end" font-size="7.5" fill="#94a3b8">100 m 分区</text>
+          <rect x="10" y="110" width="68" height="16" rx="3" fill="#059669" stroke="${s1 ? '#a7f3d0' : 'none'}" stroke-width="${s1 ? 1.2 : 0}"/>
+          <rect x="78" y="110" width="204" height="16" fill="#10b981" stroke="${s1 ? '#a7f3d0' : 'none'}" stroke-width="${s1 ? 1.2 : 0}"/>
+          <rect x="282" y="110" width="68" height="16" rx="3" fill="#047857" stroke="${s1 ? '#a7f3d0' : 'none'}" stroke-width="${s1 ? 1.2 : 0}"/>
+          <text x="44" y="121" text-anchor="middle" font-size="7.5" fill="#ecfdf5" font-weight="700">20m (~25%)</text>
+          <text x="180" y="121" text-anchor="middle" font-size="7.5" fill="#052e16" font-weight="700">60m 匀速跑 (≤50%)</text>
+          <text x="316" y="121" text-anchor="middle" font-size="7.5" fill="#ecfdf5" font-weight="700">20m 减速</text>
+        </g>
+
+        <!-- Stage 2: 30m / 50m / 20m -->
+        <g opacity="${s2 ? 1 : 0.62}">
+          <text x="10" y="140" font-size="8.5" fill="${s2 ? '#fbbf24' : '#94a3b8'}" font-weight="700">阶段 2 · 50–80% MSS</text>
+          <rect x="10" y="144" width="102" height="16" rx="3" fill="#d97706" stroke="${s2 ? '#fde68a' : 'none'}" stroke-width="${s2 ? 1.2 : 0}"/>
+          <rect x="112" y="144" width="170" height="16" fill="#f59e0b" stroke="${s2 ? '#fde68a' : 'none'}" stroke-width="${s2 ? 1.2 : 0}"/>
+          <rect x="282" y="144" width="68" height="16" rx="3" fill="#b45309" stroke="${s2 ? '#fde68a' : 'none'}" stroke-width="${s2 ? 1.2 : 0}"/>
+          <text x="61" y="155" text-anchor="middle" font-size="7.5" fill="#fffbeb" font-weight="700">30m 渐加速</text>
+          <text x="197" y="155" text-anchor="middle" font-size="7.5" fill="#451a03" font-weight="700">50m 维持 (→80%)</text>
+          <text x="316" y="155" text-anchor="middle" font-size="7.5" fill="#fffbeb" font-weight="700">20m 减速</text>
+        </g>
+
+        <!-- Stage 3: 40m / 40m / 20m -->
+        <g opacity="${s3 ? 1 : 0.62}">
+          <text x="10" y="174" font-size="8.5" fill="${s3 ? '#f87171' : '#94a3b8'}" font-weight="700">阶段 3 · 80–100% MSS (+5%步进)</text>
+          <rect x="10" y="177" width="136" height="12" rx="3" fill="#b91c1c" stroke="${s3 ? '#fecaca' : 'none'}" stroke-width="${s3 ? 1.2 : 0}"/>
+          <rect x="146" y="177" width="136" height="12" fill="#ef4444" stroke="${s3 ? '#fecaca' : 'none'}" stroke-width="${s3 ? 1.2 : 0}"/>
+          <rect x="282" y="177" width="68" height="12" rx="3" fill="#991b1b" stroke="${s3 ? '#fecaca' : 'none'}" stroke-width="${s3 ? 1.2 : 0}"/>
+          <text x="78" y="186" text-anchor="middle" font-size="7" fill="#fef2f2" font-weight="700">40m 加速段</text>
+          <text x="214" y="186" text-anchor="middle" font-size="7" fill="#fef2f2" font-weight="700">40m 80–100%</text>
+          <text x="316" y="186" text-anchor="middle" font-size="7" fill="#fef2f2" font-weight="700">20m 减速</text>
+        </g>
+      </svg>
+    </div>
+  `;
+}
+
 export function getHamRefShort(rk) {
   const r = HAM_REFERENCES[rk];
   return r ? `${r.authors.split(',')[0].split(' ')[0]} ${r.year}` : rk;

@@ -32,7 +32,7 @@
 
         <div class="topbar-actions">
           <button id="btn-toggle-sidebar" class="pill-btn" title="隐藏或展开右侧临床面板" aria-expanded="true" aria-controls="panel-right">收起边栏 ⇥</button>
-          <button id="btn-refs-modal" class="pill-btn" title="查看全部核实医学文献 (DOI/PMID)">文献库 <span class="badge-count" id="ref-count-badge">59</span></button>
+          <button id="btn-refs-modal" class="pill-btn" title="查看全部核实医学文献 (DOI/PMID)">文献库 <span class="badge-count" id="ref-count-badge">64</span></button>
           <button id="btn-disclaimer-modal" class="pill-btn warn-pill" title="教学模型与临床科学边界声明">科学边界</button>
           <button id="btn-theme" class="icon-pill" title="切换深浅色诊室背景" aria-label="切换深浅色背景">☀</button>
         </div>
@@ -57,6 +57,11 @@
               <button class="hud-chip" id="btn-reset-view" title="复位当前视角中心">⌖ 居中</button>
               <button class="hud-chip hidden warn-chip" id="btn-restore-hidden" title="恢复全部已隐藏结构">恢复显示 (0)</button>
             </div>
+            <!-- Interaction Hint Banner (flows naturally below HUD chips) -->
+            <div class="stage-hint" id="stage-hint">
+              <span class="hint-dot"></span>
+              <span id="stage-hint-text">旋转/平移视角 · 滚轮双指缩放 · 点击任意结构可隐藏或调整透明度（教学示意模型）</span>
+            </div>
           </div>
 
           <!-- Top-Right Camera Presets -->
@@ -65,12 +70,6 @@
           </div>
 
           <button id="btn-floating-sidebar-open" class="hud-chip floating-sidebar-btn hidden" title="恢复显示右侧临床面板">展开侧栏 ⇤</button>
-
-          <!-- Interaction Hint Banner -->
-          <div class="stage-hint" id="stage-hint">
-            <span class="hint-dot"></span>
-            <span id="stage-hint-text">旋转/平移视角 · 滚轮双指缩放 · 点击任意结构可隐藏或调整透明度（教学示意模型）</span>
-          </div>
 
           <!-- Live Mini Telemetry HUD (Bottom-Left) -->
           <div class="mini-telemetry" id="mini-telemetry"></div>

@@ -389,9 +389,9 @@ body.theme-light .mode-nav {
 }
 
 .stage-hint {
-  position: absolute;
-  top: 76px;
-  left: 12px;
+  position: relative;
+  margin-top: 6px;
+  max-width: min(460px, calc(100vw - 36px));
   z-index: 10;
   display: inline-flex;
   align-items: center;
@@ -404,6 +404,97 @@ body.theme-light .mode-nav {
   color: var(--text-muted);
   pointer-events: none;
   backdrop-filter: blur(8px);
+}
+
+/* Hickey 2022a / Ito 2025 3×3 Strength Progression Matrix */
+.pain-gate-bar {
+  margin: 4px 0 8px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  font-size: 10.5px;
+  font-weight: 700;
+  text-align: center;
+  color: #f8fafc;
+  background: linear-gradient(90deg, rgba(239, 68, 68, 0.72) 0%, rgba(245, 158, 11, 0.72) 48%, rgba(16, 185, 129, 0.82) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.hickey-matrix-wrap {
+  display: grid;
+  gap: 7px;
+}
+
+.hickey-track-row {
+  display: grid;
+  gap: 4px;
+}
+
+.hickey-track-label {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding-left: 6px;
+  font-size: 11px;
+}
+
+.hickey-track-label span {
+  font-size: 9.5px;
+  color: var(--text-muted);
+}
+
+.hickey-matrix-track {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.hickey-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  text-align: left;
+  padding: 6px 6px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.hickey-cell:hover {
+  border-color: var(--track-color, var(--accent));
+  color: var(--text);
+}
+
+.hickey-cell.active {
+  border-color: var(--track-color, var(--accent));
+  background: rgba(56, 189, 248, 0.14);
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--track-color, var(--accent));
+}
+
+.hickey-lvl {
+  font-size: 9.5px;
+  font-weight: 700;
+  color: var(--track-color, var(--accent));
+}
+
+.hickey-var {
+  font-size: 10px;
+  line-height: 1.28;
+}
+
+.rehab-ex-grid-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.rehab-ex-grid-3 .choice-btn {
+  padding: 6px 5px;
+  font-size: 10.5px;
+  line-height: 1.25;
 }
 
 .warn-chip {

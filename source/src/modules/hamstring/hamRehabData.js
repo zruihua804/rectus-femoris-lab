@@ -13,8 +13,180 @@
  */
 
 export const HAM_REHAB_META = {
-  frameworkNoteZh: '以「症状耐受＋对称力量＋长肌长度控制＋高速跑与 H-Test 通关」为核心驱动，融合 Askling L-Protocol (2013)、Bourne 力量动作选择矩阵 (2018)、Hickey 痛阈控制 RCT (2020) 与 Vermeulen 早期伸长位研究 (2022)。',
+  frameworkNoteZh: '以「症状耐受＋对称力量＋长肌长度控制＋高速跑与 H-Test 通关」为核心驱动，整合 Sports Injuries 2025 第 43 章（Ito 等 / Hickey 2022a 3×3 力量矩阵与 100 m 三阶段渐进跑）、Askling L-Protocol (2013)、Bourne 力量动作选择矩阵 (2018)、Hickey 痛阈控制 RCT (2020) 与 Vermeulen 早期伸长位研究 (2022)。',
   cautionZh: '不同组织亚型（如 ST 肌筋膜 vs BFlh c 型肌内腱 vs SM 近端游离腱 vs 远端 T 形交界）愈合与再伤风险差异巨大，请勿套用单一“几周必定复出”时间表。',
+};
+
+// Sports Injuries 2025 Ch. 43 (Ito et al. 2025, p. 644 Fig. 4, extracted from Hickey et al. 2022a)
+export const HAM_HICKEY_PROGRESSION = {
+  sourceLabelZh: 'Sports Injuries 2025 · 第 43 章 Fig. 4（引自 Hickey et al. 2022a）',
+  ruleZh: '各轨道独立进阶门禁：在全活动度（Full ROM）下完成且疼痛评分 ≤ 4/10（0–10 NRS）即可推进至下一阶；允许伤后数日内在可耐受负荷下早期引入离心训练（Ito 2025 / Hickey 2022a）。',
+  tracks: [
+    {
+      id: 'eccentricKneeFlexor',
+      titleZh: '离心屈膝轨',
+      titleEn: 'Eccentric Knee Flexor',
+      color: '#a78bfa',
+      levels: [
+        {
+          id: 'ekf1',
+          levelNum: 1,
+          titleZh: '1 阶 · 离心屈膝',
+          titleEn: 'Eccentric knee flexor 1',
+          variantsZh: ['双腿仰卧滑行（Bilateral slider）'],
+          linkedExerciseId: 'supineSlider',
+          clinicalCueZh: '伤后早期可耐受即介入双腿慢速伸膝滑行，控制下降速度与骨盆稳定，疼痛 ≤ 4/10。',
+        },
+        {
+          id: 'ekf2',
+          levelNum: 2,
+          titleZh: '2 阶 · 离心屈膝',
+          titleEn: 'Eccentric knee flexor 2',
+          variantsZh: ['单腿仰卧滑行（Unilateral slider）', '北欧挺（Nordic hamstring）'],
+          linkedExerciseId: 'nordic',
+          clinicalCueZh: '从双腿向单腿或无负重北欧挺过渡，强化 ST 与 BFlh 偏心制动能力并延长肌束。',
+        },
+        {
+          id: 'ekf3',
+          levelNum: 3,
+          titleZh: '3 阶 · 离心屈膝',
+          titleEn: 'Eccentric knee flexor 3',
+          variantsZh: ['单腿滑行＋负重（Unilateral slider + load）', '北欧挺＋负重（Nordic hamstring + load）'],
+          linkedExerciseId: 'nordic',
+          clinicalCueZh: '高强度离心超负荷阶段，可逐步加负重片或扩大无辅助控制角度（注意避免屈髋折腰代偿）。',
+        },
+      ],
+    },
+    {
+      id: 'longHipExtensor',
+      titleZh: '长长度伸髋轨',
+      titleEn: 'Long Hip Extensor',
+      color: '#f97316',
+      levels: [
+        {
+          id: 'lhe1',
+          levelNum: 1,
+          titleZh: '1 阶 · 长长度伸髋',
+          titleEn: 'Long hip extensor 1',
+          variantsZh: ['Askling 俯冲者（Askling diver）', '双腿 45° 伸髋（Bilateral 45° hip extension）'],
+          linkedExerciseId: 'hipExt45',
+          clinicalCueZh: '以近端伸髋为主导在较长肌长度位启动 BFlh 与 SM，保持膝微屈并避免骨盆翻开。',
+        },
+        {
+          id: 'lhe2',
+          levelNum: 2,
+          titleZh: '2 阶 · 长长度伸髋',
+          titleEn: 'Long hip extensor 2',
+          variantsZh: ['Askling 俯冲者＋负重（Askling diver + load）', '单腿 45° 伸髋（Unilateral 45° hip extension）', '双腿长力臂臀桥（Bilateral hamstring bridge）'],
+          linkedExerciseId: 'longLeverBridge',
+          clinicalCueZh: '逐步切入单腿支撑控制与双腿抬高长力臂臀桥，兼顾近端力矩与远端力臂调控。',
+        },
+        {
+          id: 'lhe3',
+          levelNum: 3,
+          titleZh: '3 阶 · 长长度伸髋',
+          titleEn: 'Long hip extensor 3',
+          variantsZh: ['罗马尼亚硬拉＋负重（Romanian deadlift + load）', '45° 伸髋＋负重（45° hip extension + load）', '单腿长力臂臀桥（Unilateral hamstring bridge）'],
+          linkedExerciseId: 'rdl',
+          clinicalCueZh: '高负荷长肌长度伸髋组合，是预防再伤与提升高速冲刺摆动末期承受力的核心。',
+        },
+      ],
+    },
+    {
+      id: 'shortHipExtensor',
+      titleZh: '短长度伸髋轨',
+      titleEn: 'Short Hip Extensor',
+      color: '#38bdf8',
+      levels: [
+        {
+          id: 'she1',
+          levelNum: 1,
+          titleZh: '1 阶 · 短长度伸髋',
+          titleEn: 'Short hip extensor 1',
+          variantsZh: ['双腿臀推（Bilateral hip thrust）'],
+          linkedExerciseId: 'hipThrust',
+          clinicalCueZh: '屈膝约 90° 短肌长度位完成伸髋，牵张负荷温和，适合急性早期安全维持后链力量。',
+        },
+        {
+          id: 'she2',
+          levelNum: 2,
+          titleZh: '2 阶 · 短长度伸髋',
+          titleEn: 'Short hip extensor 2',
+          variantsZh: ['单腿臀推（Unilateral hip thrust）'],
+          linkedExerciseId: 'hipThrust',
+          clinicalCueZh: '进阶至单腿发力消除左右代偿，注意保持双侧髂前上棘水平与核心稳定。',
+        },
+        {
+          id: 'she3',
+          levelNum: 3,
+          titleZh: '3 阶 · 短长度伸髋',
+          titleEn: 'Short hip extensor 3',
+          variantsZh: ['单腿臀推＋速度（Unilateral hip thrust + speed）', '双腿臀推＋负重（Bilateral hip thrust + load）'],
+          linkedExerciseId: 'hipThrust',
+          clinicalCueZh: '在短长度安全位叠加高速向心爆发或大负荷抗阻，衔接跑跳蹬伸需求。',
+        },
+      ],
+    },
+  ],
+};
+
+// Sports Injuries 2025 Ch. 43 (Ito et al. 2025, pp. 645–646 Fig. 5, extracted from Hickey et al. 2022a)
+export const HAM_RUNNING_PROGRESSION = {
+  sourceLabelZh: 'Sports Injuries 2025 · 第 43 章 Fig. 5（引自 Hickey et al. 2022a）',
+  entryGateZh: '准入门禁：运动员能够以疼痛 ≤ 4/10（0–10 NRS）正常步行即可开始渐进跑（各距离基于 100 m 示范，需结合项目个体化调整）。',
+  workloadRuleZh: '周冲刺负荷警戒：Shah 等 (2022) 追踪职业足球运动员发现，每周 >90% 最大速度冲刺达 7–8 次时伴随离心肌力显著下降；回归初期应控制周暴露骤增（建议 < 7–8 次/周 >90% MSS）。',
+  agilityNoteZh: '跑姿与敏捷辅助（非主力治疗）：早期慢速可搭配剪刀腿、跳跃步、单脚跳（Mendiguchia 2022）改善骨盆前倾与躯干侧倾；中后期逐步引入侧滑步、葡萄藤步、拳击手碎步（Silder 2013）等变向刺激。',
+  stages: [
+    {
+      id: 'stage1',
+      titleZh: '阶段 1 · 0–50% MSS',
+      zonesZh: '20 m 慢跑启动（~25%）→ 60 m 匀速跑（≤50%）→ 20 m 缓冲减速',
+      gateZh: '能以疼痛 ≤ 4/10 步行即可开始；耐受良好且控制平稳后推进至阶段 2。',
+      color: '#10b981',
+    },
+    {
+      id: 'stage2',
+      titleZh: '阶段 2 · 50–80% MSS',
+      zonesZh: '30 m 渐加速 → 50 m 维持（最高 80% 最大速度）→ 20 m 缓冲减速',
+      gateZh: '必须在阶段 2 达到完全无痛，才允许慎重迈入高负荷的阶段 3（>80% MSS）。',
+      color: '#f59e0b',
+    },
+    {
+      id: 'stage3',
+      titleZh: '阶段 3 · 80–100% MSS',
+      zonesZh: '40 m 加速段 → 40 m 高速冲刺（80%–100%）→ 20 m 缓冲减速',
+      gateZh: '因 >80% MSS 后腘绳肌负荷陡增，建议每次仅以 5% 极小幅度渐进提速至 100% 无痛冲刺；可辅以 GPS / IMU / 计时门客观监测。',
+      color: '#ef4444',
+    },
+  ],
+};
+
+// Sports Injuries 2025 Ch. 43 (Ito et al. 2025, pp. 647–650 Fig. 6)
+export const HAM_SECONDARY_PREVENTION = {
+  sourceLabelZh: 'Sports Injuries 2025 · 第 43 章 Fig. 6 与二级预防要点（Ito et al. 2025）',
+  rtsGates: [
+    {
+      titleZh: '无痛与主观功能',
+      descZh: '触诊、ROM、康复动作、高速跑与专项动作均无痛且无后侧紧绷感；可结合 FASH / HaOS 量表动态随访主观功能。',
+    },
+    {
+      titleZh: '肌力对称性（<10% 差异）',
+      descZh: '常见目标为双侧等长/离心/伸髋位力量差 <10%；Kocak 2023 提示 3 个月内再伤与未再伤组 RTS 离心平均不对称率均 <8.5%，因此力量对称需联合跑步与心理准备度综合评估。',
+    },
+    {
+      titleZh: '100% 最大速度无痛冲刺',
+      descZh: '避免长期停留在亚极量保护区；回归全队合练前需完成无症状 100% 最大速度冲刺暴露（缺乏伤前基线时可用主观全力度替代）。',
+    },
+    {
+      titleZh: '改良 Askling H-Test（Fig. 6）',
+      descZh: '仰卧位用绑带固定骨盆及对侧大腿，受试腿戴 0° 锁直护具，无热身完成 3 次快速直腿抬高；若出现疼痛、恐惧犹豫或末端降速/幅度不对称即为阳性。',
+    },
+  ],
+  preventionPoints: [
+    '重返赛场后切勿立即停止康复训练：影像学愈合常滞后于临床无痛 RTS（Sanfilippo 2013），需持续进行离心强化（如北欧挺 / FIFA 11+ 热身整合）。',
+    '防复发窗口监控：RTS 后最初数周最易再伤，利用 GPS 监控高速跑距离与周内 >90% MSS 冲刺次数，避免负荷骤升（Shah 2022）。',
+    '辅助手段科学边界：手法治疗、干针、拔罐等被动理疗及 PRP 等生物制剂均缺乏作为独立主力改善预后的强证据，不得替代运动疗法（Martin 2022 CPG）。',
+  ],
 };
 
 export const HAM_REHAB_PHASES = [
@@ -88,12 +260,15 @@ export const HAM_STRENGTH_MATRIX = [
 ];
 
 export const HAM_REHAB_ORDER = [
+  'supineSlider',
   'nordic',
+  'hipExt45',
   'rdl',
+  'longLeverBridge',
+  'hipThrust',
   'asklingExtender',
   'asklingDiver',
   'asklingGlider',
-  'longLeverBridge',
 ];
 
 export const HAM_REHAB_EXERCISES = {
@@ -363,5 +538,140 @@ export const HAM_REHAB_EXERCISES = {
       { range: [0.62, 1.0], nameZh: 'Ⅳ. 控速下放归垫 (62%–100%)', descZh: '缓慢回落放松准备下一循环。' },
     ],
     refs: ['hickey2020', 'goom2016', 'bourne2018'],
+  },
+
+  supineSlider: {
+    id: 'supineSlider',
+    shortZh: '仰卧滑行 Slider',
+    badgeZh: '离心屈膝轨 1–3 阶',
+    sourceBadgeZh: '教科书依据 (Ito 2025 / Hickey 2022a)',
+    titleZh: '仰卧腘绳肌滑行 (Supine Hamstring Slider)',
+    titleEn: 'Bilateral / Unilateral Eccentric Knee-Flexor Slide',
+    cameraPreset: 'rehabSupine',
+    peakProgress: 0.52,
+    peakBtnLabelZh: '定格最远滑伸 (52%)',
+    paperBasisZh: '【教科书依据】Sports Injuries 2025 第 43 章 Fig. 4（Hickey 2022a）将滑行训练列为离心屈膝轨全阶梯主力：1 阶双腿滑行 → 2 阶单腿滑行 → 3 阶单腿加负重，可在痛阈 ≤ 4/10 下早期介入离心负荷。',
+    demoBoundaryZh: '【自制教学示意】三维仰卧垫与“12° 抬臀高负荷 vs 42° 落臀减载”对比为教学几何模型，单/双腿进阶与负荷依耐受个体化决定。',
+    curveBand: { start: 0.14, end: 0.62, labelZh: '控速伸膝离心滑行' },
+    contrastControl: {
+      labelZh: '骨盆抬高角（12° 抬臀离心高负荷 vs 42° 落臀早期减载）',
+      min: 8,
+      max: 44,
+      step: 2,
+      unit: '°',
+      defaultVal: 12,
+      presetALabelZh: '抬臀标准 12°',
+      presetAVal: 12,
+      presetBLabelZh: '落臀减载 42°',
+      presetBVal: 42,
+      explainZh: '抬臀使髋接近伸直位并承受更大体重制动力矩；伤后极早期疼痛敏感时可先放低骨盆减小阻力，仍维持安全受控伸膝滑动。',
+    },
+    postureCuesZh: [
+      '仰卧双肩贴稳垫面，足跟着滑盘或毛巾，屈膝约 88° 起步。',
+      '收紧核心与臀部微抬骨盆（或早期贴地减载），匀速慢速向远端蹬滑伸膝至约 16°。',
+      '在可控全活动度内完成离心伸展后屈膝拉回（早期可双手支撑或双腿分担向心回拉）。',
+    ],
+    observationTipsZh: [
+      '切换「透视肌腱与神经」观察：',
+      '① 随着膝从 88° 滑伸至 16°，BFlh/ST/SM 与单关节 BFsh 四块肌腹同步大幅拉长变细；',
+      '② 远端 ST 绳索腱与 BFlh 远端腱保持近似恒定长度，符合真实肌腱等长与肌腹收缩机制。',
+    ],
+    phases: [
+      { range: [0.0, 0.14], nameZh: 'Ⅰ. 屈膝起步预备 (0%–14%)', descZh: '足跟落稳滑点，核心稳定准备离心滑出。' },
+      { range: [0.14, 0.50], nameZh: 'Ⅱ. 匀速伸膝离心滑行 (14%–50%)', descZh: '全四肌可控伸长减速，维持疼痛 ≤ 4/10。' },
+      { range: [0.50, 0.62], nameZh: 'Ⅲ. 最远端控制停留 (50%–62%)', descZh: '避免膝超伸失控或腰椎过度反弓。' },
+      { range: [0.62, 1.0], nameZh: 'Ⅳ. 辅助/自主屈膝回位 (62%–100%)', descZh: '平稳收回足跟准备下一重复。' },
+    ],
+    refs: ['ito2025', 'hickey2022rehab', 'hickey2020'],
+  },
+
+  hipExt45: {
+    id: 'hipExt45',
+    shortZh: '45° 伸髋训练',
+    badgeZh: '长长度伸髋轨 1–3 阶',
+    sourceBadgeZh: '教科书依据 (Ito 2025 / Hickey 2022a)',
+    titleZh: '45° 罗马椅伸髋 (45° Hip Extension)',
+    titleEn: 'Long-Length Hip-Dominant 45° Extension',
+    cameraPreset: 'rehabStand',
+    peakProgress: 0.48,
+    peakBtnLabelZh: '定格最低伸展 (48%)',
+    paperBasisZh: '【教科书依据】Sports Injuries 2025 第 43 章 Fig. 4（Hickey 2022a）将 45° 伸髋贯穿长长度伸髋轨全部 3 阶（双腿 → 单腿 → 负重），同时强调其与 NHE 等效促进 BFlh 肌束长度适应与耐力（Bourne 2018 / Macdonald 2019）。',
+    demoBoundaryZh: '【自制教学示意】三维站立斜前倾髋铰链与“10° 偏直膝 vs 42° 屈膝卸载”滑块为教学示意模型，实际罗马椅骨盆垫高度需贴合个体髂前上棘。',
+    curveBand: { start: 0.14, end: 0.60, labelZh: '长肌长度屈伸髋控制' },
+    contrastControl: {
+      labelZh: '膝角对比（10° 标准偏直膝高牵张 vs 42° 屈膝卸载）',
+      min: 8,
+      max: 45,
+      step: 2,
+      unit: '°',
+      defaultVal: 10,
+      presetALabelZh: '偏直膝 10°',
+      presetAVal: 10,
+      presetBLabelZh: '屈膝卸载 42°',
+      presetBVal: 42,
+      explainZh: '保持膝微屈 10° 可最大限度对双关节 BFlh 与 SM 施加近端长长度偏心负荷；屈膝至 42° 时远端缩短将负荷明显转回臀大肌。',
+    },
+    postureCuesZh: [
+      '骨盆前侧稳抵 45° 靠垫下方，脊柱保持中立不弓背，双膝锁定微屈 10°。',
+      '以髋关节为轴慢速前屈下放躯干至约 78°–82° 屈髋位，感受大腿后侧近端可控牵拉。',
+      '由腘绳肌与臀大肌协同发力拉回躯干至中立 45° 共线位，避免腰椎后仰过伸。',
+    ],
+    observationTipsZh: [
+      '定格最低点对比双关节三肌与单关节 BFsh：',
+      '① 固定膝角不变时，仅改变髋铰链角度不会使 BFsh 产生任何长度变化（零髋力臂）；',
+      '② 双关节 BFlh、ST、SM 显著拉长，清晰区分长长度伸髋与屈膝主导训练的肌群选择差异。',
+    ],
+    phases: [
+      { range: [0.0, 0.14], nameZh: 'Ⅰ. 中立共线准备 (0%–14%)', descZh: '锁稳脊柱与 10° 微屈膝。' },
+      { range: [0.14, 0.45], nameZh: 'Ⅱ. 慢速前屈离心下放 (14%–45%)', descZh: '髋屈加深，双关节 BFlh/SM 持续承受长长度负荷。' },
+      { range: [0.45, 0.60], nameZh: 'Ⅲ. 最低位控稳 (45%–60%)', descZh: '保持骨盆中立无代偿性圆背。' },
+      { range: [0.60, 1.0], nameZh: 'Ⅳ. 伸髋协同回位 (60%–100%)', descZh: '平顺拉回中立位避免腰椎超伸。' },
+    ],
+    refs: ['ito2025', 'hickey2022rehab', 'bourne2018'],
+  },
+
+  hipThrust: {
+    id: 'hipThrust',
+    shortZh: '臀推 Hip Thrust',
+    badgeZh: '短长度伸髋轨 1–3 阶',
+    sourceBadgeZh: '教科书依据 (Ito 2025 / Hickey 2022a)',
+    titleZh: '仰卧臀推 (Hip Thrust)',
+    titleEn: 'Short-Length Hip-Extensor Thrust Progression',
+    cameraPreset: 'rehabSupine',
+    peakProgress: 0.48,
+    peakBtnLabelZh: '定格顶峰伸髋 (48%)',
+    paperBasisZh: '【教科书依据】Sports Injuries 2025 第 43 章 Fig. 4（Hickey 2022a）将臀推定义为短长度伸髋轨主力：1 阶双腿臀推 → 2 阶单腿臀推 → 3 阶单腿提速或双腿负重，适合早中阶在低牵张安全位持续强化后链伸髋能力。',
+    demoBoundaryZh: '【自制教学示意】三维仰卧垫面与“92° 短力臂安全位 vs 45° 足前移拉长位”滑块为教学对比示意。',
+    curveBand: { start: 0.14, end: 0.62, labelZh: '短长度顶峰伸髋' },
+    contrastControl: {
+      labelZh: '屈膝角对比（92° 标准短长度臀推 vs 45° 足前移拉长）',
+      min: 40,
+      max: 100,
+      step: 5,
+      unit: '°',
+      defaultVal: 92,
+      presetALabelZh: '标准短长度 92°',
+      presetAVal: 92,
+      presetBLabelZh: '足前移拉长 45°',
+      presetBVal: 45,
+      explainZh: '标准屈膝 92° 使腘绳肌全程处于较短低风险区间且主力转移至臀大肌；将双足前移至 45° 则立即转变为近似长力臂桥的高牵张模式。',
+    },
+    postureCuesZh: [
+      '上背靠稳训练凳/垫面，双足踩地保持胫骨近似垂直（屈膝约 92°）。',
+      '足跟垂直发力驱动骨盆顶起至髋 0° 中立共线位，顶峰短暂停顿。',
+      '受控下放臀部避免塌腰或膝内扣，待无痛稳定后再过渡至单腿与速度/负重进阶。',
+    ],
+    observationTipsZh: [
+      '切换「92° 标准短长度」与「45° 足前移拉长」观察肌腹变化：',
+      '① 92° 位四块肌腹明显缩短膨隆，直观解释为何早期急性阶段耐受度极高；',
+      '② 移至 45° 后肌腹瞬间显著拉长，可用于平滑衔接至长力臂臀桥。',
+    ],
+    phases: [
+      { range: [0.0, 0.14], nameZh: 'Ⅰ. 屈髋蓄力预备 (0%–14%)', descZh: '足跟踩稳、骨盆低位蓄势。' },
+      { range: [0.14, 0.42], nameZh: 'Ⅱ. 向心伸髋顶起 (14%–42%)', descZh: '短肌长度安全位协同臀大肌高效伸髋。' },
+      { range: [0.42, 0.62], nameZh: 'Ⅲ. 顶峰水平锁定 (42%–62%)', descZh: '维持肩-髋-膝近似共线不过伸腰椎。' },
+      { range: [0.62, 1.0], nameZh: 'Ⅳ. 控速回落准备 (62%–100%)', descZh: '平稳下放复位准备下一次重复。' },
+    ],
+    refs: ['ito2025', 'hickey2022rehab', 'martin2022cpg'],
   },
 };
