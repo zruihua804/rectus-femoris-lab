@@ -497,6 +497,117 @@ body.theme-light .mode-nav {
   line-height: 1.25;
 }
 
+/* Chapter 42 Prevention Suite (FIFA 11+ & NHE RCT Tables) */
+.fifa-list {
+  display: grid;
+  gap: 6px;
+}
+
+.fifa-ex-item {
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  border-radius: 8px;
+  padding: 7px 8px;
+}
+
+.fifa-ex-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+}
+
+.fifa-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 19px;
+  height: 19px;
+  border-radius: 99px;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent);
+  color: var(--accent);
+  font-size: 10px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.fifa-en {
+  font-size: 9.8px;
+  color: var(--text-muted);
+}
+
+.fifa-dose {
+  margin-left: auto;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--emerald);
+  background: var(--emerald-soft);
+  padding: 1px 6px;
+  border-radius: 99px;
+}
+
+.fifa-cue {
+  margin: 4px 0 0;
+  font-size: 10.5px;
+  color: var(--text-muted);
+  line-height: 1.38;
+}
+
+.fifa-tier-grid {
+  display: grid;
+  gap: 4px;
+  margin-top: 5px;
+}
+
+.fifa-tier-cell {
+  display: grid;
+  gap: 1px;
+  font-size: 10px;
+  line-height: 1.32;
+  color: var(--text-muted);
+  padding: 4px 6px;
+  border-radius: 6px;
+  background: rgba(15, 23, 42, 0.32);
+  border-left: 2px solid var(--accent);
+}
+
+body.theme-light .fifa-tier-cell {
+  background: rgba(241, 245, 249, 0.9);
+}
+
+.fifa-lvl {
+  font-weight: 700;
+  color: var(--text);
+}
+
+.prev-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 10.5px;
+  line-height: 1.35;
+}
+
+.prev-table th,
+.prev-table td {
+  text-align: left;
+  padding: 5px 6px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+
+.prev-table th {
+  font-size: 10px;
+  color: var(--accent);
+  font-weight: 700;
+  background: rgba(56, 189, 248, 0.08);
+}
+
+.prev-table tr:last-child td {
+  border-bottom: none;
+}
+
 .warn-chip {
   border-color: rgba(245, 158, 11, 0.55) !important;
   color: var(--amber) !important;

@@ -442,6 +442,10 @@ export function buildWholeBodyPostureLayer(mats) {
   head.position.set(1.02, 5.58, 0.04);
   upperBodyGroup.add(head);
 
+  const shoulderBackProbe = new THREE.Object3D();
+  shoulderBackProbe.position.set(0, 3.15, -0.46);
+  upperBodyGroup.add(shoulderBackProbe);
+
   for (const side of [-1, 1]) {
     const upperArm = new THREE.Mesh(new THREE.CapsuleGeometry(0.18, 1.45, 6, 12), sMat);
     upperArm.position.set(1.02 + side * 1.45, 3.60, 0.26);
@@ -512,6 +516,10 @@ export function buildWholeBodyPostureLayer(mats) {
   const rightFootSoleProbe = new THREE.Object3D();
   rightFootSoleProbe.position.set(0, -0.27, 0.22);
   rightFootPivot.add(rightFootSoleProbe);
+
+  const rightHeelBackProbe = new THREE.Object3D();
+  rightHeelBackProbe.position.set(0, -0.24, -0.14);
+  rightFootPivot.add(rightHeelBackProbe);
 
   const shinRollerMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 1.15, 14), matAccentMat);
   shinRollerMesh.rotation.z = Math.PI / 2;
@@ -609,19 +617,57 @@ export function buildWholeBodyPostureLayer(mats) {
   backrestPivot.add(backrestPad);
   benchGroup.add(backrestPivot);
 
-  // Supine Exercise Mat & Heel-Elevation Bridge Box (Askling Extender & Long-Lever Bridge)
+  // Supine Exercise Mat, Heel Slider Disc, Bridge Box & Hip-Thrust Bench
   const supineMatGroup = new THREE.Group();
-  const supineBoard = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.10, 12.6), matSurfaceMat);
-  supineBoard.position.set(1.02, -0.85, 0.6);
+  const supineBoard = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.10, 15.8), matSurfaceMat);
+  supineBoard.position.set(1.02, -0.85, 1.9);
   supineMatGroup.add(supineBoard);
-  const supineStripe = new THREE.Mesh(new THREE.PlaneGeometry(0.08, 11.8), matAccentMat);
+  const supineStripe = new THREE.Mesh(new THREE.PlaneGeometry(0.08, 15.0), matAccentMat);
   supineStripe.rotation.x = -Math.PI / 2;
-  supineStripe.position.set(1.02, -0.795, 0.6);
+  supineStripe.position.set(1.02, -0.795, 1.9);
   supineMatGroup.add(supineStripe);
 
-  const bridgeBoxMesh = new THREE.Mesh(new THREE.BoxGeometry(3.2, 1.35, 1.45), matAccentMat);
-  bridgeBoxMesh.position.set(1.02, -0.14, 6.25);
+  const bridgeBoxMesh = new THREE.Mesh(new THREE.BoxGeometry(3.2, 1.34, 1.45), matAccentMat);
+  bridgeBoxMesh.position.set(1.02, -0.13, 6.25);
   supineMatGroup.add(bridgeBoxMesh);
+
+  const supineSliderDisc = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.50, 0.05, 20), matAccentMat);
+  supineSliderDisc.position.set(1.02, -0.775, 4.5);
+  supineMatGroup.add(supineSliderDisc);
+
+  const hipThrustBench = new THREE.Mesh(new THREE.BoxGeometry(3.6, 1.35, 2.2), matAccentMat);
+  hipThrustBench.position.set(1.02, -0.125, -3.5);
+  supineMatGroup.add(hipThrustBench);
+
+  // 45° Roman Chair / Hyperextension Bench (anterior thigh/pelvis support; leaves posterior hamstrings clear)
+  const romanChairGroup = new THREE.Group();
+  const romanBase = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.12, 8.2), matSurfaceMat);
+  romanBase.position.set(1.02, -5.62, -3.4);
+  romanChairGroup.add(romanBase);
+
+  const romanMainBeam = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.28, 7.2), matSurfaceMat);
+  romanMainBeam.position.set(1.02, -3.00, -3.35);
+  romanMainBeam.rotation.x = Math.PI / 4;
+  romanChairGroup.add(romanMainBeam);
+
+  const romanFrontPost = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 5.0, 12), matSurfaceMat);
+  romanFrontPost.position.set(1.02, -3.12, -0.45);
+  romanChairGroup.add(romanFrontPost);
+
+  const romanHipPad = new THREE.Mesh(new THREE.BoxGeometry(3.1, 0.40, 1.15), matAccentMat);
+  romanHipPad.position.set(1.02, -0.72, -0.28);
+  romanHipPad.rotation.x = -Math.PI / 4;
+  romanChairGroup.add(romanHipPad);
+
+  const romanFootGroup = new THREE.Group();
+  const romanFootPlate = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.14, 1.1), matAccentMat);
+  romanFootPlate.rotation.x = Math.PI / 4;
+  romanFootGroup.add(romanFootPlate);
+  const romanAnkleRoller = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 3.2, 14), matAccentMat);
+  romanAnkleRoller.rotation.z = Math.PI / 2;
+  romanAnkleRoller.position.set(0, 0.42, -0.26);
+  romanFootGroup.add(romanAnkleRoller);
+  romanChairGroup.add(romanFootGroup);
 
   // Dynamic Resistance Band
   const bandMat = new THREE.MeshBasicMaterial({
@@ -634,6 +680,7 @@ export function buildWholeBodyPostureLayer(mats) {
 
   return {
     upperBodyGroup,
+    shoulderBackProbe,
     leftHipGroup,
     leftShinGroup,
     leftFootPivot,
@@ -642,6 +689,7 @@ export function buildWholeBodyPostureLayer(mats) {
     rightFootPivot,
     rightAnkleProbe,
     rightFootSoleProbe,
+    rightHeelBackProbe,
     shinRollerMesh,
     matGroup,
     nordicAnklePad,
@@ -652,6 +700,10 @@ export function buildWholeBodyPostureLayer(mats) {
     backrestPivot,
     supineMatGroup,
     bridgeBoxMesh,
+    supineSliderDisc,
+    hipThrustBench,
+    romanChairGroup,
+    romanFootGroup,
     bandMesh,
     bandAnchorMarker,
   };

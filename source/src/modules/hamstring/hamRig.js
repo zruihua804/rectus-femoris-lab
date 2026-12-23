@@ -33,10 +33,13 @@ export const HAM_CAMERA_PRESETS = {
   medial: { pos: [7.4, -2.2, -0.4], target: [0.15, -2.4, -0.15] },
   ischialClose: { pos: [-1.8, -0.25, -3.4], target: [0.28, -0.55, -0.28] },
   tJunctionClose: { pos: [-3.3, -3.25, -2.4], target: [-0.28, -3.45, -0.22] },
-  rehabNordic: { pos: [-10.8, -0.9, -4.6], target: [0.35, -1.8, 0.9] },
-  rehabStand: { pos: [-12.2, -1.6, -4.8], target: [0.45, -2.8, 0.4] },
-  rehabSupine: { pos: [-10.5, 2.2, 2.2], target: [0.35, 1.4, -0.3] },
-  rehabBridge: { pos: [-11.5, 2.0, 4.2], target: [0.35, 0.8, 2.2] },
+  rehabNordic: { pos: [-11.8, -0.7, -4.6], target: [0.35, -1.7, 0.7] },
+  rehabStand: { pos: [-14.4, -1.2, -5.2], target: [0.35, -2.6, 0.5] },
+  rehabSupine: { pos: [-14.2, 2.6, 1.8], target: [0.35, 1.2, 0.6] },
+  rehabSlider: { pos: [-14.6, 2.4, 3.6], target: [0.35, 0.8, 1.8] },
+  rehabHipThrust: { pos: [-14.2, 2.2, 3.0], target: [0.35, 0.4, 1.2] },
+  rehabBridge: { pos: [-14.8, 2.5, 3.8], target: [0.35, 0.9, 2.1] },
+  rehabHipExt45: { pos: [-14.6, 0.6, -4.0], target: [0.35, -1.2, -1.2] },
 };
 
 export const HAM_VISUAL_PRESETS = {

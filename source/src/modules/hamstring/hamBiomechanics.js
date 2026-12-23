@@ -424,9 +424,10 @@ export function evaluateHamRehabExerciseAt(exerciseId, progress01, opts = {}) {
       poseExtra: {
         propMode: 'supineMat',
         pinPelvisSupine: true,
+        supinePelvisY: -0.05,
         bodyLeanDeg: -90,
-        leftHipFlexDeg: 18,
-        leftKneeFlexDeg: 28,
+        leftHipFlexDeg: 4,
+        leftKneeFlexDeg: 6,
       },
     };
   }
@@ -495,12 +496,12 @@ export function evaluateHamRehabExerciseAt(exerciseId, progress01, opts = {}) {
   if (exerciseId === 'longLeverBridge') {
     const kneeDeg = param ?? 30;
     const kf = [
-      { t: 0.0, hip: 32, lean: -88 },
-      { t: 0.36, hip: 0, lean: -68 },
-      { t: 0.62, hip: 0, lean: -68 },
-      { t: 1.0, hip: 32, lean: -88 },
+      { t: 0.0, hip: 26 },
+      { t: 0.36, hip: 0 },
+      { t: 0.62, hip: 0 },
+      { t: 1.0, hip: 26 },
     ];
-    const s = sampleCycleKeyframes(kf, p, ['hip', 'lean']);
+    const s = sampleCycleKeyframes(kf, p, ['hip']);
     const bio = solveHamstringBiomechanics({
       hipFlexDeg: s.hip,
       kneeFlexDeg: kneeDeg,
@@ -514,8 +515,7 @@ export function evaluateHamRehabExerciseAt(exerciseId, progress01, opts = {}) {
       baselineMtuPct: baseBio.muscles.bflh.mtuDeltaPct,
       poseExtra: {
         propMode: 'bridgeMat',
-        pinHeelOnBridgeBox: true,
-        bodyLeanDeg: s.lean,
+        supineContact: { shoulderY: -0.76, heelY: 0.54, flatFeet: false },
         leftHipFlexDeg: s.hip,
         leftKneeFlexDeg: kneeDeg,
       },
@@ -523,12 +523,12 @@ export function evaluateHamRehabExerciseAt(exerciseId, progress01, opts = {}) {
   }
 
   if (exerciseId === 'supineSlider') {
-    const hipBridgeFlexDeg = param ?? 12;
+    const hipBridgeFlexDeg = param ?? 8;
     const kf = [
-      { t: 0.0, knee: 88, hip: hipBridgeFlexDeg + 10 },
+      { t: 0.0, knee: 84, hip: hipBridgeFlexDeg + 8 },
       { t: 0.50, knee: 16, hip: hipBridgeFlexDeg },
       { t: 0.62, knee: 16, hip: hipBridgeFlexDeg },
-      { t: 1.0, knee: 88, hip: hipBridgeFlexDeg + 10 },
+      { t: 1.0, knee: 84, hip: hipBridgeFlexDeg + 8 },
     ];
     const s = sampleCycleKeyframes(kf, p, ['knee', 'hip']);
     const bio = solveHamstringBiomechanics({
@@ -537,15 +537,14 @@ export function evaluateHamRehabExerciseAt(exerciseId, progress01, opts = {}) {
       pelvicTiltDeg: 0,
       activationContext: s.knee < 38 ? 'stretch' : 'passive',
     });
-    const baseBio = solveHamstringBiomechanics({ hipFlexDeg: 12 + (s.hip - hipBridgeFlexDeg), kneeFlexDeg: s.knee, pelvicTiltDeg: 0 });
+    const baseBio = solveHamstringBiomechanics({ hipFlexDeg: 8 + (s.hip - hipBridgeFlexDeg), kneeFlexDeg: s.knee, pelvicTiltDeg: 0 });
     return {
       ...bio,
       progress: p,
       baselineMtuPct: baseBio.muscles.bflh.mtuDeltaPct,
       poseExtra: {
-        propMode: 'supineMat',
-        pinPelvisSupine: true,
-        bodyLeanDeg: hipBridgeFlexDeg <= 20 ? -76 : -88,
+        propMode: 'sliderMat',
+        supineContact: { shoulderY: -0.76, heelY: -0.74, flatFeet: false },
         leftHipFlexDeg: s.hip,
         leftKneeFlexDeg: s.knee,
       },
@@ -555,12 +554,12 @@ export function evaluateHamRehabExerciseAt(exerciseId, progress01, opts = {}) {
   if (exerciseId === 'hipExt45') {
     const kneeDeg = param ?? 10;
     const kf = [
-      { t: 0.0, hip: 8, tilt: 0, lean: 45 },
-      { t: 0.45, hip: 78, tilt: 5, lean: 112 },
-      { t: 0.60, hip: 78, tilt: 5, lean: 112 },
-      { t: 1.0, hip: 8, tilt: 0, lean: 45 },
+      { t: 0.0, hip: 6, tilt: 0 },
+      { t: 0.45, hip: 76, tilt: 5 },
+      { t: 0.60, hip: 76, tilt: 5 },
+      { t: 1.0, hip: 6, tilt: 0 },
     ];
-    const s = sampleCycleKeyframes(kf, p, ['hip', 'tilt', 'lean']);
+    const s = sampleCycleKeyframes(kf, p, ['hip', 'tilt']);
     const bio = solveHamstringBiomechanics({
       hipFlexDeg: s.hip,
       kneeFlexDeg: kneeDeg,
@@ -573,9 +572,9 @@ export function evaluateHamRehabExerciseAt(exerciseId, progress01, opts = {}) {
       progress: p,
       baselineMtuPct: baseBio.muscles.bflh.mtuDeltaPct,
       poseExtra: {
-        propMode: 'floor',
-        pinRightFootToFloor: true,
-        bodyLeanDeg: s.lean,
+        propMode: 'romanChair45',
+        pinRomanChair45: true,
+        bodyLeanDeg: 45 + s.hip,
         leftHipFlexDeg: s.hip,
         leftKneeFlexDeg: kneeDeg,
       },
@@ -585,12 +584,12 @@ export function evaluateHamRehabExerciseAt(exerciseId, progress01, opts = {}) {
   if (exerciseId === 'hipThrust') {
     const kneeDeg = param ?? 92;
     const kf = [
-      { t: 0.0, hip: 64, lean: -84 },
-      { t: 0.42, hip: 0, lean: -66 },
-      { t: 0.62, hip: 0, lean: -66 },
-      { t: 1.0, hip: 64, lean: -84 },
+      { t: 0.0, hip: 52 },
+      { t: 0.42, hip: 0 },
+      { t: 0.62, hip: 0 },
+      { t: 1.0, hip: 52 },
     ];
-    const s = sampleCycleKeyframes(kf, p, ['hip', 'lean']);
+    const s = sampleCycleKeyframes(kf, p, ['hip']);
     const bio = solveHamstringBiomechanics({
       hipFlexDeg: s.hip,
       kneeFlexDeg: kneeDeg,
@@ -603,9 +602,8 @@ export function evaluateHamRehabExerciseAt(exerciseId, progress01, opts = {}) {
       progress: p,
       baselineMtuPct: baseBio.muscles.bflh.mtuDeltaPct,
       poseExtra: {
-        propMode: 'supineMat',
-        pinPelvisSupine: true,
-        bodyLeanDeg: s.lean,
+        propMode: 'hipThrustBench',
+        supineContact: { shoulderY: 0.55, heelY: -0.76, flatFeet: true },
         leftHipFlexDeg: s.hip,
         leftKneeFlexDeg: kneeDeg,
       },

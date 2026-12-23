@@ -22,6 +22,7 @@ import {
 } from './hamBiomechanics.js';
 import {
   HAM_HICKEY_PROGRESSION,
+  HAM_PREVENTION_PROGRAM,
   HAM_REHAB_EXERCISES,
   HAM_REHAB_META,
   HAM_REHAB_ORDER,
@@ -145,6 +146,9 @@ export function createHamstringModule() {
     showAsklingPanel: false,
     showRtsOverview: false,
     rehabPhaseId: 'lengthenedLoad',
+    rehabSubTab: 'rehab',
+    activeFifaPart: 'part2',
+    activeNheTable: 'danish',
     rehabExerciseId: 'nordic',
     activeHickeyCellId: 'ekf2',
     activeRunStageId: 'stage1',
@@ -560,6 +564,94 @@ export function createHamstringModule() {
     }
 
     if (state.activeMode === 'rehab') {
+      const subBar = `
+        <div class="seg-tabs" style="margin-bottom:8px;">
+          <button class="seg-btn ${state.rehabSubTab === 'rehab' ? 'active' : ''}" data-hm-rsub="rehab">康复进阶（第 43 章）</button>
+          <button class="seg-btn ${state.rehabSubTab === 'prevention' ? 'active' : ''}" data-hm-rsub="prevention">损伤预防（第 42 章）</button>
+        </div>
+      `;
+
+      if (state.rehabSubTab === 'prevention') {
+        const part = HAM_PREVENTION_PROGRAM.fifa11Plus[state.activeFifaPart] || HAM_PREVENTION_PROGRAM.fifa11Plus.part2;
+        const nheTbl = HAM_PREVENTION_PROGRAM.nheProtocols[state.activeNheTable] || HAM_PREVENTION_PROGRAM.nheProtocols.danish;
+        return `
+          ${subBar}
+          <div class="sec-card">
+            <div class="sec-title">FIFA 11+ 完整预防热身序列（Fig. 1 · 15 项 × 3 部分）</div>
+            <p class="sec-sub" style="margin-bottom:5px;">${HAM_PREVENTION_PROGRAM.sourceLabelZh}</p>
+            <div class="callout-box emerald" style="margin-bottom:7px;">${HAM_PREVENTION_PROGRAM.headlineStatsZh}</div>
+            <div class="seg-tabs" style="margin-bottom:6px;">
+              <button class="seg-btn ${part.id === 'part1' ? 'active' : ''}" data-hm-fpart="part1">Part 1 · 8min</button>
+              <button class="seg-btn ${part.id === 'part2' ? 'active' : ''}" data-hm-fpart="part2">Part 2 · 10min</button>
+              <button class="seg-btn ${part.id === 'part3' ? 'active' : ''}" data-hm-fpart="part3">Part 3 · 2min</button>
+            </div>
+            <p class="sec-sub" style="margin-bottom:6px;"><strong>${part.titleZh}：</strong>${part.descZh}</p>
+            <div class="fifa-list">
+              ${part.exercises.map((item) => `
+                <div class="fifa-ex-item">
+                  <div class="fifa-ex-head">
+                    <span class="fifa-num">${item.num}</span>
+                    <strong>${item.titleZh}</strong>
+                    <span class="fifa-en">${item.titleEn}</span>
+                    ${item.doseZh ? `<span class="fifa-dose">${item.doseZh}</span>` : ''}
+                  </div>
+                  ${item.cueZh ? `<p class="fifa-cue">${item.cueZh}</p>` : ''}
+                  ${item.tiers ? `
+                    <div class="fifa-tier-grid">
+                      ${item.tiers.map((t) => `
+                        <div class="fifa-tier-cell">
+                          <span class="fifa-lvl">${t.level} · ${t.nameZh}</span>
+                          <span>${t.cueZh}</span>
+                        </div>
+                      `).join('')}
+                    </div>
+                  ` : ''}
+                  ${item.linkedExerciseId ? `<button class="speed-pill active" style="margin-top:5px;" data-hm-launch-nhe="0">在 3D 视口演示北欧挺 (NHE) →</button>` : ''}
+                </div>
+              `).join('')}
+            </div>
+            ${part.linkedMovementId ? `<button class="choice-btn active" style="margin-top:7px;width:100%;" data-hm-launch-sprint="1">切换至 3D 冲刺力学周期查看摆动末期 →</button>` : ''}
+          </div>
+
+          <div class="sec-card">
+            <div class="sec-title">经典北欧挺（NHE）RCT 渐进处方（Table 1–2 &amp; Fig. 2）</div>
+            <div class="seg-tabs" style="margin-bottom:6px;">
+              <button class="seg-btn ${nheTbl.id === 'danish' ? 'active' : ''}" data-hm-nhetbl="danish">丹麦 10 周（Table 1）</button>
+              <button class="seg-btn ${nheTbl.id === 'dutch' ? 'active' : ''}" data-hm-nhetbl="dutch">荷兰 13 周（Table 2）</button>
+            </div>
+            <table class="prev-table">
+              <thead><tr><th>周次</th><th>频次/周</th><th>组数与次数</th></tr></thead>
+              <tbody>
+                ${nheTbl.rows.map((r) => `<tr><td>${r.week}</td><td>${r.freq}</td><td>${r.volume}</td></tr>`).join('')}
+              </tbody>
+            </table>
+            <div class="callout-box" style="margin-top:7px;">${HAM_PREVENTION_PROGRAM.nheProtocols.lumbopelvicCueZh}</div>
+            <div class="btn-grid" style="margin-top:6px;">
+              <button class="choice-btn" data-hm-launch-nhe="0">3D 演示 · 标准锁髋 (0°)</button>
+              <button class="choice-btn" data-hm-launch-nhe="32">3D 演示 · 折髋代偿 (+32°)</button>
+            </div>
+          </div>
+
+          <div class="sec-card">
+            <div class="sec-title">不同层级落地策略（Table 3）与循证边界</div>
+            <table class="prev-table">
+              <thead><tr><th>层级</th><th>团队策略</th><th>个体策略</th><th>协同方</th></tr></thead>
+              <tbody>
+                ${HAM_PREVENTION_PROGRAM.implementationTable.map((row) => `
+                  <tr><td><strong>${row.levelZh}</strong></td><td>${row.teamZh}</td><td>${row.individualZh}</td><td>${row.stakeholdersZh}</td></tr>
+                `).join('')}
+              </tbody>
+            </table>
+            <div class="callout-box warn" style="margin-top:7px;">
+              ${HAM_PREVENTION_PROGRAM.evidenceBoundariesZh.map((pt) => `• ${pt}`).join('<br/>')}
+            </div>
+            <div class="ref-chips" style="margin-top:8px;">
+              ${['bizzini2025', 'thorborg2017', 'petersen2011', 'vanDerHorst2015', 'ekstrand2022nhe', 'edouard2023'].map((rk) => `<button class="ref-chip" data-open-ref="${rk}">${HAM_REFERENCES[rk]?.authors.split(',')[0].split(' ')[0] || rk} ${HAM_REFERENCES[rk]?.year || ''}</button>`).join('')}
+            </div>
+          </div>
+        `;
+      }
+
       const ex = HAM_REHAB_EXERCISES[state.rehabExerciseId] || HAM_REHAB_EXERCISES.nordic;
       const phase = HAM_REHAB_PHASES.find((p) => p.id === state.rehabPhaseId) || HAM_REHAB_PHASES[1];
       const cc = ex.contrastControl;
@@ -567,6 +659,7 @@ export function createHamstringModule() {
       const activeHCell = allHCells.find((c) => c.id === state.activeHickeyCellId) || allHCells[1];
       const activeRunStage = HAM_RUNNING_PROGRESSION.stages.find((s) => s.id === state.activeRunStageId) || HAM_RUNNING_PROGRESSION.stages[0];
       return `
+        ${subBar}
         <div class="sec-card">
           <div class="sec-title">循证腘绳肌康复实验室</div>
           <p class="sec-sub" style="margin-bottom:6px;">${HAM_REHAB_META.frameworkNoteZh}</p>
@@ -870,6 +963,52 @@ export function createHamstringModule() {
     });
 
     // Rehab
+    // Rehab & Prevention Sub-tab
+    panelEl.querySelectorAll('[data-hm-rsub]').forEach((b) => {
+      b.addEventListener('click', () => {
+        state.rehabSubTab = b.dataset.hmRsub;
+        ctx.renderRightPanel();
+      });
+    });
+    panelEl.querySelectorAll('[data-hm-fpart]').forEach((b) => {
+      b.addEventListener('click', () => {
+        state.activeFifaPart = b.dataset.hmFpart;
+        ctx.renderRightPanel();
+      });
+    });
+    panelEl.querySelectorAll('[data-hm-nhetbl]').forEach((b) => {
+      b.addEventListener('click', () => {
+        state.activeNheTable = b.dataset.hmNhetbl;
+        ctx.renderRightPanel();
+      });
+    });
+    panelEl.querySelectorAll('[data-hm-launch-nhe]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const compDeg = Number(b.dataset.hmLaunchNhe) || 0;
+        const ex = HAM_REHAB_EXERCISES.nordic;
+        state.rehabSubTab = 'rehab';
+        state.rehabExerciseId = 'nordic';
+        state.activeHickeyCellId = 'ekf2';
+        state.rehabParamVal = compDeg;
+        state.rehabProgress = ex.peakProgress;
+        state.rehabPlaying = false;
+        applyRehabPose();
+        ctx.viewer.setCameraPreset(ex.cameraPreset);
+        ctx.syncCameraButtons(ex.cameraPreset);
+        ctx.syncPlaybackBar();
+        ctx.renderRightPanel();
+        ctx.updateMiniTelemetry();
+      });
+    });
+    panelEl.querySelectorAll('[data-hm-launch-sprint]').forEach((b) => {
+      b.addEventListener('click', () => {
+        state.biomechSubMode = 'movement';
+        state.activeMovementId = 'sprinting';
+        state.movementPhase = 0.72;
+        state.isPlaying = true;
+        ctx.setMode('biomech');
+      });
+    });
     panelEl.querySelectorAll('[data-hm-rphase]').forEach((b) => {
       b.addEventListener('click', () => {
         state.rehabPhaseId = b.dataset.hmRphase;

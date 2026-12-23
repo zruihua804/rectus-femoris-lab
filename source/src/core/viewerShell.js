@@ -221,6 +221,7 @@ export class LowerLimbViewer {
     this.scene.add(this.rehabPosture.standingFloorGroup);
     this.scene.add(this.rehabPosture.benchGroup);
     this.scene.add(this.rehabPosture.supineMatGroup);
+    this.scene.add(this.rehabPosture.romanChairGroup);
     this.scene.add(this.rehabPosture.bandMesh);
     this.scene.add(this.rehabPosture.bandAnchorMarker);
     this.setRehabPostureVisible(false);
@@ -545,9 +546,16 @@ export class LowerLimbViewer {
       rp.standingFloorGroup.visible = show && isStand;
       rp.splitSupportProp.visible = show && mode === 'splitFloor';
       rp.gliderDiscMesh.visible = show && mode === 'gliderFloor';
-      const isSupine = mode === 'supineMat' || mode === 'bridgeMat';
+      const isSupine =
+        mode === 'supineMat' ||
+        mode === 'bridgeMat' ||
+        mode === 'sliderMat' ||
+        mode === 'hipThrustBench';
       rp.supineMatGroup.visible = show && isSupine;
       rp.bridgeBoxMesh.visible = show && mode === 'bridgeMat';
+      rp.supineSliderDisc.visible = show && mode === 'sliderMat';
+      rp.hipThrustBench.visible = show && mode === 'hipThrustBench';
+      rp.romanChairGroup.visible = show && mode === 'romanChair45';
       const hasBand = mode === 'standingBandRear' || mode === 'standingBandFloor';
       rp.bandMesh.visible = show && hasBand;
       rp.bandAnchorMarker.visible = show && hasBand;
@@ -614,8 +622,60 @@ export class LowerLimbViewer {
     this.patellaGroup.position.copy(patPose.pos);
     this.patellaGroup.rotation.x = patPose.rotX;
 
-    // Closed-chain world pinning
-    if (this.state.poseExtra.pinKneeToGround) {
+    // Closed-chain world pinning & Two-Point Supine Contact Solver
+    if (this.state.poseExtra.supineContact && rp) {
+      const sc = this.state.poseExtra.supineContact;
+      this.limbPoseRoot.rotation.x = 0;
+      this.limbPoseRoot.position.set(0, 0, 0);
+      if (!sc.flatFeet) {
+        rp.rightFootPivot.rotation.x = -0.22;
+        rp.leftFootPivot.rotation.x = -0.22;
+      } else {
+        rp.rightFootPivot.rotation.x = 0;
+        rp.leftFootPivot.rotation.x = 0;
+      }
+      this.limbPoseRoot.updateMatrixWorld(true);
+
+      const Ps = rp.shoulderBackProbe.getWorldPosition(new THREE.Vector3());
+      const Ph = (sc.flatFeet ? rp.rightAnkleProbe : rp.rightHeelBackProbe).getWorldPosition(new THREE.Vector3());
+      const targetHeelOrAnkleY = sc.flatFeet ? sc.heelY + 0.27 : sc.heelY;
+      const vy = Ph.y - Ps.y;
+      const vz = Ph.z - Ps.z;
+      const L = Math.max(0.01, Math.hypot(vy, vz));
+      const dY = Math.max(-0.92 * L, Math.min(0.92 * L, targetHeelOrAnkleY - sc.shoulderY));
+      const alpha = Math.atan2(vy, vz);
+      const sAsin = Math.asin(dY / L);
+      const cand1 = alpha - sAsin;
+      const cand2 = alpha - (Math.PI - sAsin);
+      const score = (th) => {
+        const vzRot = vy * Math.sin(th) + vz * Math.cos(th);
+        return (vzRot > 0 ? 10 : -10) + (Math.sin(th) < 0 ? 5 : -5);
+      };
+      const theta = score(cand1) >= score(cand2) ? cand1 : cand2;
+      this.limbPoseRoot.rotation.x = theta;
+
+      if (sc.flatFeet) {
+        const rShinWorld = theta - hipFlexDeg * DEG2RAD + kneeFlexDeg * DEG2RAD;
+        const lShinWorld = theta - leftHipDeg * DEG2RAD + leftKneeDeg * DEG2RAD;
+        rp.rightFootPivot.rotation.x = -rShinWorld;
+        rp.leftFootPivot.rotation.x = -lShinWorld;
+      }
+
+      this.limbPoseRoot.updateMatrixWorld(true);
+      const shoulderAfter = rp.shoulderBackProbe.getWorldPosition(new THREE.Vector3());
+      this.limbPoseRoot.position.y += sc.shoulderY - shoulderAfter.y;
+
+      // Safety mat-clearance guard: keep posterior ischium / sciatic nerve strictly above supine mat top (y = -0.80)
+      this.limbPoseRoot.updateMatrixWorld(true);
+      const ischialProbe = this.pelvisProbeNodes.ischialConjoint;
+      if (ischialProbe) {
+        const ischialY = ischialProbe.getWorldPosition(new THREE.Vector3()).y;
+        const minClearY = -0.66;
+        if (ischialY < minClearY) {
+          this.limbPoseRoot.position.y += minClearY - ischialY;
+        }
+      }
+    } else if (this.state.poseExtra.pinKneeToGround) {
       this.limbPoseRoot.updateMatrixWorld(true);
       const kneeWorld = this.tibiaGroup.getWorldPosition(new THREE.Vector3());
       const targetY = this.state.poseExtra.groundKneeY ?? -4.25;
@@ -634,7 +694,11 @@ export class LowerLimbViewer {
       const soleWorld = rp.leftFootSoleProbe.getWorldPosition(new THREE.Vector3());
       this.limbPoseRoot.position.y += (this.state.poseExtra.floorY ?? -8.0) - soleWorld.y;
     } else if (this.state.poseExtra.pinPelvisSupine) {
-      this.limbPoseRoot.position.set(0, -0.35, 0.0);
+      this.limbPoseRoot.position.set(0, this.state.poseExtra.supinePelvisY ?? -0.05, 0.0);
+    } else if (this.state.poseExtra.pinRomanChair45 && rp) {
+      this.limbPoseRoot.position.set(0, 0.35, 0.0);
+      rp.rightFootPivot.rotation.x = 0.22;
+      rp.leftFootPivot.rotation.x = 0.22;
     } else if (this.state.poseExtra.pinHeelOnBridgeBox && rp) {
       this.limbPoseRoot.updateMatrixWorld(true);
       const heelWorld = rp.rightFootSoleProbe.getWorldPosition(new THREE.Vector3());
@@ -665,6 +729,22 @@ export class LowerLimbViewer {
       if (mode === 'gliderFloor') {
         const lFootW = rp.leftFootSoleProbe.getWorldPosition(new THREE.Vector3());
         rp.gliderDiscMesh.position.set(2.04, -7.97, lFootW.z);
+      }
+      if (mode === 'sliderMat') {
+        const heelW = rp.rightHeelBackProbe.getWorldPosition(new THREE.Vector3());
+        rp.supineSliderDisc.position.set(1.02, -0.775, heelW.z);
+      }
+      if (mode === 'bridgeMat') {
+        const heelW = rp.rightHeelBackProbe.getWorldPosition(new THREE.Vector3());
+        rp.bridgeBoxMesh.position.set(1.02, -0.13, heelW.z);
+      }
+      if (mode === 'hipThrustBench') {
+        const shoulderW = rp.shoulderBackProbe.getWorldPosition(new THREE.Vector3());
+        rp.hipThrustBench.position.set(1.02, -0.125, shoulderW.z - 0.55);
+      }
+      if (mode === 'romanChair45') {
+        const ankleW = rp.rightAnkleProbe.getWorldPosition(new THREE.Vector3());
+        rp.romanFootGroup.position.set(1.02, ankleW.y - 0.12, ankleW.z - 0.08);
       }
     }
 

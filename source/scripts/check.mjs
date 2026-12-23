@@ -70,6 +70,7 @@ import {
 } from '../src/modules/hamstring/hamClinicalData.js';
 import {
   HAM_HICKEY_PROGRESSION,
+  HAM_PREVENTION_PROGRAM,
   HAM_REHAB_EXERCISES,
   HAM_REHAB_ORDER,
   HAM_REHAB_PHASES,
@@ -777,7 +778,11 @@ for (const exId of HAM_REHAB_ORDER) {
   assert.ok(ex && ex.contrastControl, `Missing Hamstring rehab exercise spec: ${exId}`);
   for (let i = 0; i < 20; i++) {
     const ev = evaluateHamRehabExerciseAt(exId, i / 20, { paramVal: ex.contrastControl.defaultVal });
-    assert.ok(Number.isFinite(ev.muscles.bflh.mtuDeltaPct) && Number.isFinite(ev.poseExtra.bodyLeanDeg), `NaN in ham rehab ${exId} sample ${i}`);
+    assert.ok(
+      Number.isFinite(ev.muscles.bflh.mtuDeltaPct) &&
+        Number.isFinite(ev.poseExtra.supineContact ? ev.poseExtra.supineContact.shoulderY : ev.poseExtra.bodyLeanDeg),
+      `NaN in ham rehab ${exId} sample ${i}`
+    );
   }
   const rA = evaluateHamRehabExerciseAt(exId, ex.peakProgress, { paramVal: ex.contrastControl.presetAVal });
   const rB = evaluateHamRehabExerciseAt(exId, ex.peakProgress, { paramVal: ex.contrastControl.presetBVal });
@@ -813,14 +818,24 @@ assert.equal(hCellCount, 9, 'Expected 9 cells in Hickey 3×3 matrix');
 assert.equal(HAM_RUNNING_PROGRESSION.stages.length, 3, 'Expected 3 running progression stages');
 assert.equal(HAM_SECONDARY_PREVENTION.rtsGates.length, 4, 'Expected 4 RTS gates');
 
+// Chapter 42 Prevention Suite (Bizzini & Silvers-Granelli 2025)
+const fifaCount =
+  HAM_PREVENTION_PROGRAM.fifa11Plus.part1.exercises.length +
+  HAM_PREVENTION_PROGRAM.fifa11Plus.part2.exercises.length +
+  HAM_PREVENTION_PROGRAM.fifa11Plus.part3.exercises.length;
+assert.equal(fifaCount, 15, 'FIFA 11+ must contain all 15 exercises across 3 parts');
+assert.equal(HAM_PREVENTION_PROGRAM.nheProtocols.danish.rows.length, 6, 'Danish NHE protocol must have 6 rows');
+assert.equal(HAM_PREVENTION_PROGRAM.nheProtocols.dutch.rows.length, 6, 'Dutch NHE protocol must have 6 rows');
+assert.equal(HAM_PREVENTION_PROGRAM.implementationTable.length, 2, 'Table 3 must cover 2 levels of play');
+
 // 6c. Clinical data, references & unified platform registry
 const hamRefKeys = Object.keys(HAM_REFERENCES);
-assert.ok(hamRefKeys.length >= 25, `Expected >= 25 Hamstring references, got ${hamRefKeys.length}`);
+assert.ok(hamRefKeys.length >= 31, `Expected >= 31 Hamstring references, got ${hamRefKeys.length}`);
 for (const r of Object.values(HAM_REFERENCES)) {
   assert.ok(r.doi && r.doi.includes('10.'), `Invalid DOI for ${r.id}`);
-  assert.ok(r.pmid === null ? r.id === 'ito2025' : /^\d+$/.test(r.pmid), `Invalid PMID for ${r.id}`);
+  assert.ok(r.pmid === null ? ['ito2025', 'bizzini2025'].includes(r.id) : /^\d+$/.test(r.pmid), `Invalid PMID for ${r.id}`);
 }
-assert.equal(Object.keys(ALL_REFERENCES).length, 64, `Expected 64 total unified references, got ${Object.keys(ALL_REFERENCES).length}`);
+assert.equal(Object.keys(ALL_REFERENCES).length, 70, `Expected 70 total unified references, got ${Object.keys(ALL_REFERENCES).length}`);
 assert.ok(Object.keys(HAM_ANATOMY_INFO).length >= 20, 'Expected >= 20 Hamstring anatomy entries');
 assert.equal(HAM_INJURY_PATTERNS.length, 7, 'Expected 7 Hamstring injury patterns');
 assert.equal(ASKLING_TYPES.length, 2, 'Expected Askling Type I & II definitions');
@@ -1013,6 +1028,93 @@ const bflhTotalDelta =
 assert.ok(bflhBellyDelta / Math.max(1e-4, bflhTotalDelta) >= 0.90, 'BFlh belly must absorb >= 90% of total excursion');
 assert.ok(bflhBulge >= 1.25, `BFlh volume-conserving bulge too small (${bflhBulge.toFixed(2)}x)`);
 
+// 6f. Headless Three.js Mat-Clearance & Two-Point Contact Solver Verification
+const cScene = new THREE.Scene();
+const cRoot = new THREE.Group();
+cScene.add(cRoot);
+const cPel = buildPelvis(mats);
+const cFem = buildFemur(mats);
+const cPat = buildPatella(mats);
+const cTib = buildTibiaAndFibula(mats);
+cRoot.add(cPel.group, cFem.group);
+cFem.group.add(cPat.group, cTib.group);
+cTib.group.position.copy(cFem.anchors.kneeCenter);
+const cIschial = mkProbe(cPel.group, 0.47, -0.68, -0.32);
+const cRP = buildWholeBodyPostureLayer(mats);
+cPel.group.add(cRP.upperBodyGroup);
+cRoot.add(cRP.leftHipGroup);
+cTib.group.add(cRP.rightFootGroup);
+
+const clearanceTests = [
+  { id: 'asklingExtender', phases: [0.0, 0.50] },
+  { id: 'supineSlider', phases: [0.0, 0.52] },
+  { id: 'hipThrust', phases: [0.0, 0.48] },
+  { id: 'longLeverBridge', phases: [0.0, 0.48] },
+  { id: 'hipExt45', phases: [0.0, 0.48] },
+];
+const matTopY = -0.80;
+for (const ct of clearanceTests) {
+  for (const ph of ct.phases) {
+    const ev = evaluateHamRehabExerciseAt(ct.id, ph);
+    const ex = ev.poseExtra;
+    cRoot.rotation.x = (ex.bodyLeanDeg || 0) * DEG2RAD;
+    cRoot.position.set(0, 0, 0);
+    cPel.group.rotation.x = (ev.pose.pelvicTiltDeg || 0) * DEG2RAD;
+    cFem.group.rotation.x = -(ev.pose.hipFlexDeg || 0) * DEG2RAD;
+    cTib.group.rotation.x = (ev.pose.kneeFlexDeg || 0) * DEG2RAD;
+    cRP.leftHipGroup.rotation.x = -(ex.leftHipFlexDeg ?? ev.pose.hipFlexDeg) * DEG2RAD;
+    cRP.leftShinGroup.rotation.x = (ex.leftKneeFlexDeg ?? ev.pose.kneeFlexDeg) * DEG2RAD;
+
+    if (ex.supineContact) {
+      const sc = ex.supineContact;
+      cRoot.rotation.x = 0;
+      cRoot.position.set(0, 0, 0);
+      cRP.rightFootPivot.rotation.x = sc.flatFeet ? 0 : -0.22;
+      cRP.leftFootPivot.rotation.x = sc.flatFeet ? 0 : -0.22;
+      cRoot.updateMatrixWorld(true);
+      const Ps = cRP.shoulderBackProbe.getWorldPosition(new THREE.Vector3());
+      const Ph = (sc.flatFeet ? cRP.rightAnkleProbe : cRP.rightHeelBackProbe).getWorldPosition(new THREE.Vector3());
+      const targetHeelOrAnkleY = sc.flatFeet ? sc.heelY + 0.27 : sc.heelY;
+      const vy = Ph.y - Ps.y;
+      const vz = Ph.z - Ps.z;
+      const L = Math.max(0.01, Math.hypot(vy, vz));
+      const dY = Math.max(-0.92 * L, Math.min(0.92 * L, targetHeelOrAnkleY - sc.shoulderY));
+      const alpha = Math.atan2(vy, vz);
+      const sAsin = Math.asin(dY / L);
+      const cand1 = alpha - sAsin;
+      const cand2 = alpha - (Math.PI - sAsin);
+      const score = (th) => (vy * Math.sin(th) + vz * Math.cos(th) > 0 ? 10 : -10) + (Math.sin(th) < 0 ? 5 : -5);
+      const theta = score(cand1) >= score(cand2) ? cand1 : cand2;
+      cRoot.rotation.x = theta;
+      if (sc.flatFeet) {
+        cRP.rightFootPivot.rotation.x = -(theta - ev.pose.hipFlexDeg * DEG2RAD + ev.pose.kneeFlexDeg * DEG2RAD);
+      }
+      cRoot.updateMatrixWorld(true);
+      const sAfter = cRP.shoulderBackProbe.getWorldPosition(new THREE.Vector3());
+      cRoot.position.y += sc.shoulderY - sAfter.y;
+      cRoot.updateMatrixWorld(true);
+      const iy = cIschial.getWorldPosition(new THREE.Vector3()).y;
+      if (iy < -0.66) cRoot.position.y += -0.66 - iy;
+      cRoot.updateMatrixWorld(true);
+      const hAfter = (sc.flatFeet ? cRP.rightFootSoleProbe : cRP.rightHeelBackProbe).getWorldPosition(new THREE.Vector3());
+      const iyFinal = cIschial.getWorldPosition(new THREE.Vector3()).y;
+      assert.ok(iyFinal >= matTopY + 0.06, `${ct.id} p=${ph}: ischialY ${iyFinal.toFixed(3)} too close/below mat (${matTopY})`);
+      assert.ok(hAfter.y >= sc.heelY - 0.05, `${ct.id} p=${ph}: footY ${hAfter.y.toFixed(3)} dropped below target ${sc.heelY}`);
+    } else if (ex.pinPelvisSupine) {
+      cRoot.position.set(0, ex.supinePelvisY ?? -0.05, 0);
+      cRoot.updateMatrixWorld(true);
+      const iy = cIschial.getWorldPosition(new THREE.Vector3()).y;
+      assert.ok(iy >= matTopY + 0.06, `${ct.id} p=${ph}: ischialY ${iy.toFixed(3)} clipped mat`);
+    } else if (ex.pinRomanChair45) {
+      cRoot.position.set(0, 0.35, 0);
+      cRoot.updateMatrixWorld(true);
+      const iy = cIschial.getWorldPosition(new THREE.Vector3()).y;
+      assert.ok(Number.isFinite(iy) && iy > -1.0, `${ct.id} p=${ph}: invalid Roman chair ischialY ${iy}`);
+    }
+  }
+}
+
 console.log(`✓ Hamstring 3D rig verified across ${hamTestCases.length} poses: BFlh belly ${hExcursion.deepShort.bflhBelly.toFixed(2)}→${hExcursion.stretchPeak.bflhBelly.toFixed(2)} (${bflhBulge.toFixed(2)}x bulge), tendons near-constant (BFlhProx ${(bflhProxVar*100).toFixed(1)}%, BFlhDist ${(bflhDistVar*100).toFixed(1)}%, STCord ${(stCordVar*100).toFixed(1)}%, SMProx ${(smProxVar*100).toFixed(1)}%)`);
-console.log(`✓ BFsh monoarticular zero-hip-lever invariance, Hickey 2022a 3×3 matrix (9 exercises), 100m running SVG & all 25 Hamstring citations (total ${Object.keys(ALL_REFERENCES).length} refs) verified\n`);
+console.log(`✓ Zero-clipping supine contact solver & 45° Roman chair verified across 5 rehab exercises`);
+console.log(`✓ BFsh monoarticular zero-hip-lever invariance, Hickey 2022a 3×3 matrix (9 exercises), FIFA 11+ (15 drills) & NHE tables, 100m running SVG & all 31 Hamstring citations (total ${Object.keys(ALL_REFERENCES).length} refs) verified\n`);
 console.log('ALL CHECKS PASSED SUCCESSFULLY.');

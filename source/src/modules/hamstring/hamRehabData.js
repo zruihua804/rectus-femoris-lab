@@ -547,7 +547,7 @@ export const HAM_REHAB_EXERCISES = {
     sourceBadgeZh: '教科书依据 (Ito 2025 / Hickey 2022a)',
     titleZh: '仰卧腘绳肌滑行 (Supine Hamstring Slider)',
     titleEn: 'Bilateral / Unilateral Eccentric Knee-Flexor Slide',
-    cameraPreset: 'rehabSupine',
+    cameraPreset: 'rehabSlider',
     peakProgress: 0.52,
     peakBtnLabelZh: '定格最远滑伸 (52%)',
     paperBasisZh: '【教科书依据】Sports Injuries 2025 第 43 章 Fig. 4（Hickey 2022a）将滑行训练列为离心屈膝轨全阶梯主力：1 阶双腿滑行 → 2 阶单腿滑行 → 3 阶单腿加负重，可在痛阈 ≤ 4/10 下早期介入离心负荷。',
@@ -592,7 +592,7 @@ export const HAM_REHAB_EXERCISES = {
     sourceBadgeZh: '教科书依据 (Ito 2025 / Hickey 2022a)',
     titleZh: '45° 罗马椅伸髋 (45° Hip Extension)',
     titleEn: 'Long-Length Hip-Dominant 45° Extension',
-    cameraPreset: 'rehabStand',
+    cameraPreset: 'rehabHipExt45',
     peakProgress: 0.48,
     peakBtnLabelZh: '定格最低伸展 (48%)',
     paperBasisZh: '【教科书依据】Sports Injuries 2025 第 43 章 Fig. 4（Hickey 2022a）将 45° 伸髋贯穿长长度伸髋轨全部 3 阶（双腿 → 单腿 → 负重），同时强调其与 NHE 等效促进 BFlh 肌束长度适应与耐力（Bourne 2018 / Macdonald 2019）。',
@@ -637,7 +637,7 @@ export const HAM_REHAB_EXERCISES = {
     sourceBadgeZh: '教科书依据 (Ito 2025 / Hickey 2022a)',
     titleZh: '仰卧臀推 (Hip Thrust)',
     titleEn: 'Short-Length Hip-Extensor Thrust Progression',
-    cameraPreset: 'rehabSupine',
+    cameraPreset: 'rehabHipThrust',
     peakProgress: 0.48,
     peakBtnLabelZh: '定格顶峰伸髋 (48%)',
     paperBasisZh: '【教科书依据】Sports Injuries 2025 第 43 章 Fig. 4（Hickey 2022a）将臀推定义为短长度伸髋轨主力：1 阶双腿臀推 → 2 阶单腿臀推 → 3 阶单腿提速或双腿负重，适合早中阶在低牵张安全位持续强化后链伸髋能力。',
@@ -674,4 +674,151 @@ export const HAM_REHAB_EXERCISES = {
     ],
     refs: ['ito2025', 'hickey2022rehab', 'martin2022cpg'],
   },
+};
+
+// Sports Injuries 2025 Ch. 42 (Bizzini & Silvers-Granelli 2025, pp. 621–632, DOI 10.1007/978-3-031-58351-3_339)
+export const HAM_PREVENTION_PROGRAM = {
+  sourceLabelZh: 'Sports Injuries 2025 · 第 42 章（Bizzini & Silvers-Granelli 2025）',
+  headlineStatsZh: 'Level 1 Meta 分析（Thorborg 2017）：规律执行 FIFA 11+ 可降低总损伤 39%、腘绳肌损伤 60%（髋/腹股沟 41%、膝 48%、踝 32%）；高依从性（>90%）完成 10–13 周北欧挺（NHE）方案可降低新发与复发拉伤近 70%（Petersen 2011 / van der Horst 2015）。',
+  fifa11Plus: {
+    part1: {
+      id: 'part1',
+      titleZh: 'Part 1 · 跑步热身（8 min）',
+      descZh: '每组 6–10 对间隔 5–6 m 的标志筒，激活心血管系统并动态打开髋关节（共 6 项，均 2 组）。',
+      exercises: [
+        { num: 1, titleZh: '直线慢跑', titleEn: 'Running · Straight Ahead', doseZh: '2 组', cueZh: '双人沿标志筒直线慢跑至终点，折返时逐步提速热身。' },
+        { num: 2, titleZh: '提膝外展跑', titleEn: 'Running · Hip Out', doseZh: '2 组', cueZh: '每到一对标志筒停顿提膝并向外旋转髋关节，左右交替。' },
+        { num: 3, titleZh: '提膝内旋跑', titleEn: 'Running · Hip In', doseZh: '2 组', cueZh: '每到一对标志筒提膝并向内旋转髋关节，左右交替。' },
+        { num: 4, titleZh: '绕伴侧滑跑', titleEn: 'Running · Circling Partner', doseZh: '2 组', cueZh: '前跑至标志筒后 90° 侧滑汇合，绕同伴一圈返回；保持屈髋屈膝重心低。' },
+        { num: 5, titleZh: '肩部对抗跳', titleEn: 'Running · Shoulder Contact', doseZh: '2 组', cueZh: '侧滑汇合后向彼此横跳肩贴肩；双足微屈髋膝落地，严防膝内扣。' },
+        { num: 6, titleZh: '快速折返跑', titleEn: 'Running · Quick Forwards & Backwards', doseZh: '2 组', cueZh: '前冲两个标志筒再快速后退一个标志筒，保持屈髋屈膝小步快频。' },
+      ],
+    },
+    part2: {
+      id: 'part2',
+      titleZh: 'Part 2 · 力量·超等长·平衡（10 min）',
+      descZh: '核心、侧链、腘绳肌离心、单腿平衡、深蹲弓步与跳跃 6 大动作，各设 L1 / L2 / L3 难度递增。',
+      exercises: [
+        {
+          num: 7,
+          titleZh: '平板支撑系列',
+          titleEn: 'The Bench',
+          tiers: [
+            { level: 'L1', nameZh: '静态平板支撑', cueZh: '前臂撑地躯干成直线不塌腰，维持 20–30 s × 3 组。' },
+            { level: 'L2', nameZh: '交替抬腿支撑', cueZh: '交替抬腿各保持 2 s，连续 40–60 s × 3 组。' },
+            { level: 'L3', nameZh: '单腿悬空保持', cueZh: '单腿抬离地面 10–15 cm，骨盆不侧塌，20–30 s/侧 × 3 组。' },
+          ],
+        },
+        {
+          num: 8,
+          titleZh: '侧桥系列',
+          titleEn: 'Sideways Bench',
+          tiers: [
+            { level: 'L1', nameZh: '屈膝静态侧桥', cueZh: '下侧屈膝 90°，肩-髋-膝共线，20–30 s/侧 × 3 组。' },
+            { level: 'L2', nameZh: '动态提放髋侧桥', cueZh: '双腿伸直侧撑，上下提放骨盆 20–30 s/侧 × 3 组。' },
+            { level: 'L3', nameZh: '抬上腿侧桥', cueZh: '双腿伸直侧撑并慢速抬落上方腿 20–30 s/侧 × 3 组。' },
+          ],
+        },
+        {
+          num: 9,
+          titleZh: '北欧挺腘绳肌离心',
+          titleEn: 'Hamstrings (NHE)',
+          linkedExerciseId: 'nordic',
+          tiers: [
+            { level: 'L1', nameZh: '初级（Beginner）', cueZh: '同伴稳按脚踝，肩-髋-膝共线缓慢前倾缓冲落地，3–5 次/60 s × 1 组。' },
+            { level: 'L2', nameZh: '中级（Intermediate）', cueZh: '全程锁定骨盆中立位控制下放，7–10 次/60 s × 1 组。' },
+            { level: 'L3', nameZh: '高级（Advanced）', cueZh: '大幅延缓前倾失控点，12–15 次/60 s × 1 组。' },
+          ],
+        },
+        {
+          num: 10,
+          titleZh: '单腿平衡系列',
+          titleEn: 'Single-Leg Stance',
+          tiers: [
+            { level: 'L1', nameZh: '持球单腿站立', cueZh: '重心落前脚掌、膝微屈不内扣，30 s/腿 × 2 组（可绕腰/膝递球）。' },
+            { level: 'L2', nameZh: '双人对传球', cueZh: '相距 2–3 m 单腿站立传接球，保持核心收紧，30 s/腿 × 2 组。' },
+            { level: 'L3', nameZh: '抗干扰对抗', cueZh: '一臂距离互轻推破坏平衡，控制膝关节不内扣，30 s/腿 × 2 组。' },
+          ],
+        },
+        {
+          num: 11,
+          titleZh: '深蹲/弓步系列',
+          titleEn: 'Squats',
+          tiers: [
+            { level: 'L1', nameZh: '深蹲提踵', cueZh: '屈髋屈膝至 90° 后较快站起并提踵慢落，30 s × 2 组。' },
+            { level: 'L2', nameZh: '行进弓步', cueZh: '前腿屈髋屈膝 90° 不内扣，每侧约 10 次 × 2 组。' },
+            { level: 'L3', nameZh: '单腿深蹲', cueZh: '轻扶同伴控速下蹲并微快站起，10 次/腿 × 2 组。' },
+          ],
+        },
+        {
+          num: 12,
+          titleZh: '跳跃落地控制',
+          titleEn: 'Jumping',
+          tiers: [
+            { level: 'L1', nameZh: '垂直纵跳', cueZh: '蹲至 90° 停 2 s 后尽力纵跳，前脚掌轻柔屈膝缓冲，30 s × 2 组。' },
+            { level: 'L2', nameZh: '单腿侧向跳', cueZh: '横向约 1 m 单腿换足跳稳，严防落地膝内扣，30 s × 2 组。' },
+            { level: 'L3', nameZh: '十字快速跳', cueZh: '前后/左右/对角快速爆发换向跳并轻柔落地，30 s × 2 组。' },
+          ],
+        },
+      ],
+    },
+    part3: {
+      id: 'part3',
+      titleZh: 'Part 3 · 专项提速变向跑（2 min）',
+      descZh: '高速度与变向神经肌肉预适应（共 3 项，均 2 组），衔接高速冲刺负荷。',
+      linkedMovementId: 'sprinting',
+      exercises: [
+        { num: 13, titleZh: '跨场中高速跑', titleEn: 'Running · Across the Pitch', doseZh: '2 组', cueZh: '以 75%–80% 最大速度横穿球场，节奏平顺。' },
+        { num: 14, titleZh: '高抬腿跨步跳跑', titleEn: 'Running · Bounding', doseZh: '2 组', cueZh: '大幅度摆臂与高抬膝前脚掌着地，不越中线、不膝内扣，慢跑回位。' },
+        { num: 15, titleZh: '急停变向冲刺', titleEn: 'Running · Plant & Cut', doseZh: '2 组', cueZh: '慢跑 4–5 步外脚踩停变向，再以 80%–90% 最大速度冲刺 5–7 步，重复至对面。' },
+      ],
+    },
+  },
+  nheProtocols: {
+    lumbopelvicCueZh: '腰盆控制核心要点（Fig. 2）：全程保持肩-髋-膝近似一条直线，利用臀肌与腘绳肌共同控速下放，避免撅臀折髋代偿；可点击下方按钮在 3D 模型对比「0° 标准锁髋 vs +32° 折髋代偿」。',
+    danish: {
+      id: 'danish',
+      titleZh: '丹麦 10 周经典 RCT（Table 1 · Petersen 2011）',
+      rows: [
+        { week: '第 1 周', freq: '1 次/周', volume: '2 组 × 5 次' },
+        { week: '第 2 周', freq: '2 次/周', volume: '2 组 × 6 次' },
+        { week: '第 3 周', freq: '3 次/周', volume: '3 组 × 6–8 次' },
+        { week: '第 4 周', freq: '3 次/周', volume: '3 组 × 8–10 次' },
+        { week: '第 5–10 周', freq: '3 次/周', volume: '3 组，12-10-8 次' },
+        { week: '第 10+ 周（赛季维持）', freq: '1 次/周', volume: '3 组，12-10-8 次' },
+      ],
+    },
+    dutch: {
+      id: 'dutch',
+      titleZh: '荷兰 13 周经典 RCT（Table 2 · van der Horst 2015）',
+      rows: [
+        { week: '第 1 周', freq: '1 次/周', volume: '2 组 × 5 次' },
+        { week: '第 2 周', freq: '2 次/周', volume: '2 组 × 6 次' },
+        { week: '第 3 周', freq: '2 次/周', volume: '3 组 × 6 次' },
+        { week: '第 4 周', freq: '2 次/周', volume: '3 组 × 6-7-8 次' },
+        { week: '第 5 周', freq: '2 次/周', volume: '3 组，8-9-10 次' },
+        { week: '第 6–13 周', freq: '2 次/周', volume: '3 组，10-9-8 次' },
+      ],
+    },
+  },
+  implementationTable: [
+    {
+      levelZh: '职业 / 精英层级',
+      teamZh: '结合赛程策略性排期执行 NHE 方案（全队覆盖）',
+      individualZh: '针对个人危险因素与伤史定制靶向强化',
+      stakeholdersZh: '球员、俱乐部、主教练、体能与医疗团队、经纪方',
+    },
+    {
+      levelZh: '青少年 / 业余 / 大众',
+      teamZh: '每周规律执行综合预防热身序列（如 FIFA 11+）',
+      individualZh: '针对初发/复发伤史提供个体化离心与回归建议',
+      stakeholdersZh: '球员、教练、医生/物理治疗师、家长',
+    },
+  ],
+  evidenceBoundariesZh: [
+    '团队落地与依从性（RE-AIM）：UEFA 精英俱乐部调研显示仅 13% 球队完整或部分执行 NHE，但全队执行组损伤负担显著低于仅个体执行组（12 vs 35 HSI/1000 h, Ekstrand 2022）。',
+    '单纯静态拉伸证据不足：现有 RCT 与 Meta 分析均未证实单纯拉伸训练可有效降低腘绳肌拉伤率，有效预防更依赖偏心力量、神经肌肉控制与多组分热身。',
+    '规律冲刺的预防价值：高速冲刺既是约三分之二拉伤的诱因，也是关键适应刺激（“既是问题的一部分，更是解决方案的一部分”，Edouard 2023），须避免周冲刺量骤增。',
+    '文献外推边界：大多数预防 RCT 集中在男性亚精英/业余足球运动员，在女性运动员、职业顶级赛程及其他项目中的证据仍需进一步补充。',
+  ],
 };
