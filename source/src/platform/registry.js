@@ -39,19 +39,37 @@ export const PLATFORM_MODULES_META = [
       { id: 'surgical', label: '手术与取腱' },
     ],
   },
+  {
+    id: 'calf',
+    status: 'live',
+    code: 'CS',
+    accent: '#10b981',
+    shortZh: '小腿三头肌',
+    regionZh: '小腿后侧 · 腓肠肌/比目鱼肌/跟腱复合体',
+    titleZh: '小腿三头肌损伤实验室 (Calf / Triceps Surae Lab)',
+    summaryZh: '独立呈现双关节腓肠肌 (MG/LG + GA/FGA)、单关节比目鱼肌三腱膜系统 (CT/MA/LA)、三条螺旋扭转跟腱亚腱、跖肌腱及腓肠神经；验证 Silfverskiöld 零膝力臂不变性、Tennis Leg (Pedret 2020) 与 Prakash 0–3 分级、Green 2022 六阶段与 Alfredson 康复。',
+    highlights: ['比目鱼肌三腱膜 + 螺旋跟腱', 'Silfverskiöld 零膝力臂验证', 'Tennis Leg vs CT 分型', 'Green 2022 六阶段康复'],
+    quickModes: [
+      { id: 'anatomy', label: '解剖分层' },
+      { id: 'biomech', label: '膝踝联动' },
+      { id: 'injury', label: '损伤分型' },
+      { id: 'rehab', label: '康复实验室' },
+      { id: 'clinical', label: '修复与超声' },
+    ],
+  },
 ];
 
 export const PLANNED_EXPANSION_SLOTS = [
-  {
-    id: 'tricepsSurae',
-    code: 'TS',
-    titleZh: '小腿三头肌 / 跟腱 (规划中)',
-    descZh: '后续可复用 LowerLimbViewer 扩展比目鱼肌、腓肠肌内外侧头与跟腱肌腱病/Tennis Leg 模块。',
-  },
   {
     id: 'adductorLongus',
     code: 'AL',
     titleZh: '长收肌 / 内收肌群 (规划中)',
     descZh: '后续可接入耻骨联合腱板、内收肌拉伤与运动员腹股沟痛评估模块。',
+  },
+  {
+    id: 'glutealHip',
+    code: 'GH',
+    titleZh: '臀肌与髋外展/深旋肌群 (规划中)',
+    descZh: '后续可扩展臀中/小肌肌腱病、大转子疼痛综合征 (GTPS) 与髋关节稳定训练模块。',
   },
 ];

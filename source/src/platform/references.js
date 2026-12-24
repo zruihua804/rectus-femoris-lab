@@ -1,10 +1,11 @@
 /**
  * platform/references.js
- * Unified primary medical literature registry merging Rectus Femoris (39)
- * and Hamstring (20) verified references with module provenance tagging.
+ * Unified primary medical literature registry merging Rectus Femoris (39),
+ * Hamstring (31), and Calf / Triceps Surae (20) verified references with module provenance tagging.
  */
 import { REFERENCES as RF_REFERENCES } from '../modules/rectusFemoris/rfClinicalData.js';
 import { HAM_REFERENCES } from '../modules/hamstring/hamClinicalData.js';
+import { CALF_REFERENCES } from '../modules/calf/calfClinicalData.js';
 
 const SHARED_KEYS = new Set([
   'vanIngenSchenau1989',
@@ -32,6 +33,18 @@ for (const [key, ref] of Object.entries(HAM_REFERENCES)) {
     ALL_REFERENCES[key] = {
       ...ref,
       modules: ['hamstring'],
+    };
+  }
+}
+
+for (const [key, ref] of Object.entries(CALF_REFERENCES)) {
+  if (ALL_REFERENCES[key]) {
+    const mods = new Set([...(ALL_REFERENCES[key].modules || []), 'calf']);
+    ALL_REFERENCES[key].modules = Array.from(mods);
+  } else {
+    ALL_REFERENCES[key] = {
+      ...ref,
+      modules: ['calf'],
     };
   }
 }

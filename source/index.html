@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#09101d" />
     <meta
       name="description"
-      content="下肢肌肉运动损伤实验室 Lower Limb Muscle Injury Lab — 面向骨科运动医学医生与物理治疗师的股直肌与腘绳肌三维解剖、生物力学、损伤影像、康复与手术取腱交互平台"
+      content="下肢肌肉运动损伤实验室 Lower Limb Muscle Injury Lab — 面向骨科运动医学医生与物理治疗师的股直肌、腘绳肌与小腿三头肌三维解剖、生物力学、损伤影像、康复与手术取腱交互平台"
     />
     <title>下肢肌肉运动损伤实验室 · Lower Limb Muscle Injury Lab</title>
   </head>
@@ -18,13 +18,14 @@
           <div class="brand-mark" aria-hidden="true">LL</div>
           <div class="brand-text">
             <h1>下肢肌肉运动损伤实验室</h1>
-            <span class="brand-sub" id="brand-sub-text">Lower Limb Muscle Injury Lab · 股直肌 / 腘绳肌独立 3D 模块</span>
+            <span class="brand-sub" id="brand-sub-text">Lower Limb Muscle Injury Lab · 股直肌 / 腘绳肌 / 小腿三头肌独立 3D 模块</span>
           </div>
         </div>
 
         <div class="module-switcher" role="group" aria-label="肌群实验室切换">
           <button class="mod-pill active" data-switch-module="rectusFemoris" title="切换至股直肌损伤实验室">股直肌</button>
           <button class="mod-pill" data-switch-module="hamstring" title="切换至腘绳肌损伤实验室">腘绳肌</button>
+          <button class="mod-pill" data-switch-module="calf" title="切换至小腿三头肌损伤实验室">小腿三头肌</button>
           <button class="mod-pill hub-btn" id="btn-platform-hub" title="查看全部模块与扩展架构">总览</button>
         </div>
 
@@ -32,7 +33,7 @@
 
         <div class="topbar-actions">
           <button id="btn-toggle-sidebar" class="pill-btn" title="隐藏或展开右侧临床面板" aria-expanded="true" aria-controls="panel-right">收起边栏 ⇥</button>
-          <button id="btn-refs-modal" class="pill-btn" title="查看全部核实医学文献 (DOI/PMID)">文献库 <span class="badge-count" id="ref-count-badge">70</span></button>
+          <button id="btn-refs-modal" class="pill-btn" title="查看全部核实医学文献 (DOI/PMID)">文献库 <span class="badge-count" id="ref-count-badge">90</span></button>
           <button id="btn-disclaimer-modal" class="pill-btn warn-pill" title="教学模型与临床科学边界声明">科学边界</button>
           <button id="btn-theme" class="icon-pill" title="切换深浅色诊室背景" aria-label="切换深浅色背景">☀</button>
         </div>
@@ -144,7 +145,7 @@
         <div class="modal-head">
           <div>
             <h2 id="refs-modal-title">循证原始医学文献库 (Verified Primary Literature)</h2>
-            <p class="modal-sub">涵盖股直肌与腘绳肌两大模块全部核实 DOI / PMID 原始医学引用。</p>
+            <p class="modal-sub">涵盖股直肌、腘绳肌与小腿三头肌三大模块全部核实 DOI / PMID 原始医学引用。</p>
           </div>
           <button class="modal-close" data-close-modal="modal-references" aria-label="关闭文献库">×</button>
         </div>
@@ -153,9 +154,10 @@
             <button class="speed-pill active" data-ref-filter="all">全部</button>
             <button class="speed-pill" data-ref-filter="rectusFemoris">股直肌</button>
             <button class="speed-pill" data-ref-filter="hamstring">腘绳肌</button>
+            <button class="speed-pill" data-ref-filter="calf">小腿三头肌</button>
             <button class="speed-pill" data-ref-filter="shared">共享基础</button>
           </div>
-          <input id="ref-search-input" type="search" placeholder="筛选作者、年份、关键词（如 Askling / BAMIC / Entwisle / Wallace / RFT）..." />
+          <input id="ref-search-input" type="search" placeholder="筛选作者、年份、关键词（如 Pedret / Prakash / Green / Askling / BAMIC / Wallace）..." />
         </div>
         <div class="modal-body" id="refs-modal-body"></div>
       </div>
@@ -174,19 +176,19 @@
         <div class="modal-body">
           <div class="disclaimer-card">
             <h4>1. 程序化教学模型 ≠ 真实个体影像</h4>
-            <p>本平台股直肌（Hasselman 1995; Ryan 2014; Grob 2016）与腘绳肌（van der Made 2015; Kellis 2018; Beltran 2003; Entwisle 2017）三维模型及横断面 SVG 均为教学示意几何，<strong>严禁替代具体患者的 MRI/CT 或超声诊断影像</strong>。</p>
+            <p>本平台股直肌（Hasselman 1995; Ryan 2014; Grob 2016）、腘绳肌（van der Made 2015; Kellis 2018; Beltran 2003; Entwisle 2017）与小腿三头肌（Balius 2013/2014; Edama 2015; Pękala 2017）三维模型及横断面 SVG 均为教学示意几何，<strong>严禁替代具体患者的 MRI/CT 或超声诊断影像</strong>。</p>
           </div>
           <div class="disclaimer-card">
             <h4>2. 半定量生物力学趋势 ≠ 个体化有限元应力或阈值</h4>
-            <p>界面呈现的四肌/股直肌力臂、MTU 长度变化与协同肌趋势基于公开骨骼肌肉建模文献（Visser 1990; Arnold 2010; Chumanov 2011; Schache 2012），<strong>不代表患者真实组织内应力极限或手术指征数值阈值</strong>。</p>
+            <p>界面呈现的四肌/股直肌/小腿三头肌力臂、MTU 长度变化、腓-比载荷分配与协同肌趋势基于公开骨骼肌肉建模文献（Visser 1990; Arnold 2010; Chumanov 2011; Dorn 2012; Hébert-Losier 2012），<strong>不代表患者真实组织内应力极限或手术指征数值阈值</strong>。</p>
           </div>
           <div class="disclaimer-card">
             <h4>3. 基于客观标准的康复进阶 ≠ 固定日历恢复期</h4>
-            <p>股直肌（Wallace 2026 等）与腘绳肌（Askling 2013; Bourne 2018; Hickey 2020; Vermeulen 2022）康复均以疼痛耐受、等长/离心对称性（LSI）、Askling H-Test 及高速跑通关为标准，<strong>刻意不设定“几周必定复出”的固定承诺</strong>。</p>
+            <p>股直肌（Wallace 2026 等）、腘绳肌（Askling 2013; Bourne 2018; Hickey 2020; Vermeulen 2022）与小腿三头肌（Alfredson 1998; Silbernagel 2007; Hébert-Losier 2017; Green 2022）康复均以疼痛耐受、功能对称性与客观测试通关为标准，<strong>刻意不设定“几周必定复出”的固定承诺</strong>。</p>
           </div>
           <div class="disclaimer-card">
             <h4>4. 解剖差异与亚型定位互补</h4>
-            <p>BAMIC 分级需结合具体解剖结构使用：股直肌区分直头/反折头与脱套裂隙；腘绳肌严格区分 Askling I/II 型、单关节短头 (BFsh)、远端 T 形交界与坐骨神经毗邻关系。</p>
+            <p>BAMIC 分级需结合具体解剖结构使用：股直肌区分直头/反折头与脱套裂隙；腘绳肌严格区分 Askling I/II 型、单关节短头 (BFsh)、远端 T 形交界与坐骨神经毗邻关系；小腿三头肌结合 Prakash 0–3 与 Pedret 分型严格区分 Tennis Leg (MG/交界) 与比目鱼肌中央腱损伤。</p>
           </div>
         </div>
       </div>

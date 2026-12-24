@@ -1,22 +1,28 @@
 # Lower Limb Muscle Injury Lab（下肢肌肉运动损伤实验室）
 
-面向骨科运动医学医生与物理治疗师的三维交互教学平台（中文为主、术语双语），由**股直肌（Rectus Femoris）**实验室升级而来，保留原版本全部功能并新增独立的**腘绳肌（Hamstring）**损伤与预防实验室。
+面向骨科运动医学医生与物理治疗师的三维交互教学平台（中文为主、术语双语），由**股直肌（Rectus Femoris）**实验室逐步扩展为统一的三大下肢肌群 3D 实验室：**股直肌**、**腘绳肌**与**小腿三头肌（腓肠肌 / 比目鱼肌 / 跟腱）**。
 
 ## 在线访问（GitHub Pages）
 
 - 平台总入口（默认进入股直肌模块，可切换总览）：https://zruihua804.github.io/rectus-femoris-lab/
 - 直达股直肌实验室：https://zruihua804.github.io/rectus-femoris-lab/?module=rectus-femoris
 - 直达腘绳肌实验室：https://zruihua804.github.io/rectus-femoris-lab/?module=hamstring
+- 直达小腿三头肌实验室：https://zruihua804.github.io/rectus-femoris-lab/?module=calf
 
 ## 核心模块
 
 1. **股直肌损伤实验室（Rectus Femoris 3D Lab）**：双起源头（直头 AIIS / 反折头髋臼上缘）、肌内中央腱与前后方腱膜、髋膝双关节生物力学、BAMIC 分级与 7 种解剖损伤模式、Wallace 2026 / Aspetar 康复实验室（6 个 3D 动作）、ACL 重建 RFT 取腱动画。
 2. **腘绳肌损伤与预防实验室（Hamstring Injury Lab）**：
    - 独立四肌构筑（BFlh + 单关节 BFsh + ST 含斜行腱划与圆腱 + SM 宽扁近端游离腱）、坐骨神经与胫/腓总神经分叉、BFsh 零髋力臂不变性、Askling I/II 型对照、远端 T 形交界与 7 亚型 × 4 级损伤；
-   - **康复进阶（*Sports Injuries* 2025 第 43 章 · Ito 等 / Hickey 2022a）**：3×3 力量渐进矩阵（疼痛 ≤ 4/10 门禁）、100 m 三阶段渐进跑图解、改良 Askling H-Test 与 **11 个 3D 训练/预防动作**（两点仰卧接触求解器、独立臀推凳、仰卧滑盘、动态跟垫箱、45° 罗马椅、俯卧平板垫，零穿模）；
-   - **损伤预防（*Sports Injuries* 2025 第 42 章 · Bizzini & Silvers-Granelli 2025）**：采用**方案 A 混合模式** —— 全部 **FIFA 11+ 15 项动作均配原创高清医学矢量图（SVG）**，高价值动作（#7 平板单腿抬起、#9 北欧挺 NHE、#11 行进弓步及 Part 3 冲刺周期）支持一键联动 **3D 透视演示**；内置丹麦 10 周与荷兰 13 周 NHE RCT 处方表及 Table 3 层级落地矩阵；
+   - **康复进阶（*Sports Injuries* 2025 第 43 章 · Ito 等 / Hickey 2022a）**：3×3 力量渐进矩阵（疼痛 ≤ 4/10 门禁）、100 m 三阶段渐进跑图解、改良 Askling H-Test 与 **11 个 3D 训练/预防动作**；
+   - **损伤预防（*Sports Injuries* 2025 第 42 章 · Bizzini & Silvers-Granelli 2025）**：采用**方案 A 混合模式** —— 全部 **FIFA 11+ 15 项动作均配原创高清医学矢量图（SVG）**，高价值动作支持一键联动 **3D 透视演示**；内置丹麦 10 周与荷兰 13 周 NHE RCT 处方表及 Table 3 层级落地矩阵；
    - **双手术动画**：近端撕脱锚钉修复与 ACL 半腱肌腱（ST）取腱。
-3. **共享交互与文献库**：**70 篇**经核实 DOI/PMID 原始参考文献、旋转/平移/缩放、点选隐藏与透明化、设计署名与「专注观看 / 退出专注」沉浸 3D 视角（移动端友好）。
+3. **小腿三头肌损伤实验室（Calf / Triceps Surae Muscle Injury Lab）**：
+   - **独立承力与腱膜解剖**：双关节腓肠肌（MG / LG + GA/FGA 阔腱膜）、蓝绿色腓-比交界滑动面（GS Interface）、单关节比目鱼肌三腱膜复合体（金色中央腱 CT + 银色内/外侧腱膜 MA/LA）、**三条恒定长度螺旋扭转跟腱亚腱**（MG / LG / SOL）、跖肌腱（Plantaris）、腓肠神经（Sural Nerve）及三块深后/外侧协同肌（胫后、踇长屈、腓骨肌）；
+   - **膝-踝联动与零膝力臂验证**：Silfverskiöld 原则实时数值验证——固定踝角下改变膝屈曲 0°→90°，比目鱼肌保持严格 `0.0 cm` 膝力臂且 MTU 长度 100% 不变，而双关节腓肠肌显著缩短并将载荷转移至比目鱼肌；
+   - **特异性损伤与影像分型**：严格区分 Tennis Leg（Pedret 2020 MG 1/2A/2B/3/4 亚型）、比目鱼肌中央腱（Pedret 2015）、Prakash 2018 MRI 0–3 级、跖肌腱断裂与跟腱 MTJ 断裂（7 亚型 × 4 级 + 4 层横断面 SVG）；
+   - **康复与临床操作**：Green 2022 六阶段路径、Silbernagel 2007 疼痛监测、Hébert-Losier 2017 单腿提踵常模、**6 个 3D 训练动作**（站立提踵、坐姿屈膝比目鱼肌提踵、Alfredson 台阶离心、屈膝等长保持、扶墙斜撑提踵、弹性跳），以及跟腱修复神经保护与 Tennis Leg 动态超声鉴别动画。
+4. **共享交互与文献库**：**90 篇**经核实 DOI/PMID 原始参考文献（股直肌 + 腘绳肌 + 小腿三头肌，支持分模块筛选）、旋转/平移/缩放、点选隐藏与透明化、设计署名与「专注观看 / 退出专注」沉浸 3D 视角（移动端友好）。
 
 ## 仓库结构与版本保留
 

@@ -387,6 +387,52 @@ export function buildTibiaAndFibula(mats) {
   };
 }
 
+export function buildFootAndCalcaneus(mats) {
+  const group = new THREE.Group();
+  const boneMat = mats.bone.clone();
+  const facetMat = mats.boneFacet.clone();
+
+  const calcGroup = new THREE.Group();
+  // Medial & lateral malleoli framing talar dome
+  const medMal = new THREE.Mesh(new THREE.SphereGeometry(0.115, 12, 10), boneMat);
+  medMal.position.set(0.16, -0.02, -0.02);
+  const latMal = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 10), boneMat);
+  latMal.scale.set(0.9, 1.25, 1.0);
+  latMal.position.set(-0.20, -0.08, -0.08);
+  const talus = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.145, 0.26, 14), boneMat);
+  talus.rotation.z = Math.PI / 2;
+  talus.position.set(-0.02, -0.10, -0.04);
+  // Calcaneus body extending posteriorly
+  const calcBody = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.24, 0.56), boneMat);
+  calcBody.position.set(0.0, -0.27, -0.26);
+  const calcTub = new THREE.Mesh(new THREE.SphereGeometry(0.145, 14, 12), facetMat);
+  calcTub.scale.set(0.95, 1.05, 0.85);
+  calcTub.position.set(0.0, -0.27, -0.52);
+  calcGroup.add(medMal, latMal, talus, calcBody, calcTub);
+  tagAnatomy(calcGroup, 'calcaneus');
+  group.add(calcGroup);
+
+  const footGroup = new THREE.Group();
+  const midfoot = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.14, 0.56), boneMat);
+  midfoot.position.set(0.02, -0.34, 0.28);
+  midfoot.rotation.x = 0.12;
+  const forefoot = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.11, 0.50), boneMat);
+  forefoot.position.set(0.02, -0.40, 0.78);
+  footGroup.add(midfoot, forefoot);
+  tagAnatomy(footGroup, 'footSkeleton');
+  group.add(footGroup);
+
+  return {
+    group,
+    material: boneMat,
+    facetMaterial: facetMat,
+    parts: {
+      calcaneus: { meshes: [calcGroup], materials: [boneMat, facetMat] },
+      footSkeleton: { meshes: [footGroup], materials: [boneMat] },
+    },
+  };
+}
+
 export function buildTendonStripperTool(mats) {
   const g = new THREE.Group();
   const cutterRing = new THREE.Mesh(new THREE.TorusGeometry(0.072, 0.015, 12, 24), mats.aclMetal.clone());
@@ -587,6 +633,27 @@ export function buildWholeBodyPostureLayer(mats) {
   gliderDiscMesh.position.set(2.04, -7.97, -1.8);
   standingFloorGroup.add(gliderDiscMesh);
 
+  const calfStepBox = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.56, 2.2), matAccentMat);
+  calfStepBox.position.set(1.02, -7.72, 0.85);
+  standingFloorGroup.add(calfStepBox);
+
+  // Seated Calf Raise Bench & Forefoot Block
+  const seatedCalfBench = new THREE.Group();
+  const scSeat = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.24, 3.6), matSurfaceMat);
+  scSeat.position.set(1.02, -0.58, -1.65);
+  seatedCalfBench.add(scSeat);
+  for (const lz of [-2.95, -0.35]) {
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.15, 7.32, 12), matSurfaceMat);
+    leg.position.set(1.02, -4.34, lz);
+    seatedCalfBench.add(leg);
+  }
+  const scFloor = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.10, 8.2), matSurfaceMat);
+  scFloor.position.set(1.02, -8.02, 0.95);
+  seatedCalfBench.add(scFloor);
+  const scStep = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.52, 1.5), matAccentMat);
+  scStep.position.set(1.02, -7.74, 4.4);
+  seatedCalfBench.add(scStep);
+
   // Seated Reclined Leg Extension Bench
   const benchGroup = new THREE.Group();
   const seatPad = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.22, 4.4), matSurfaceMat);
@@ -700,6 +767,8 @@ export function buildWholeBodyPostureLayer(mats) {
     standingFloorGroup,
     splitSupportProp,
     gliderDiscMesh,
+    calfStepBox,
+    seatedCalfBench,
     benchGroup,
     backrestPivot,
     supineMatGroup,

@@ -9,8 +9,22 @@
 import { LowerLimbViewer } from '../core/viewerShell.js';
 import { createRectusFemorisModule } from '../modules/rectusFemoris/index.js';
 import { createHamstringModule } from '../modules/hamstring/index.js';
+import { createCalfModule } from '../modules/calf/index.js';
 import { ALL_REFERENCES, getAllReferenceCount } from './references.js';
 import { PLANNED_EXPANSION_SLOTS, PLATFORM_MODULES_META } from './registry.js';
+
+const MODULE_LABEL_ZH = {
+  rectusFemoris: '股直肌',
+  hamstring: '腘绳肌',
+  calf: '小腿三头肌',
+};
+
+function formatAuthorShort(authors, year) {
+  const first = (authors || '').split(',')[0].trim();
+  const compoundMatch = first.match(/^((?:van der|van den|van|de la|de)\s+\S+)/i);
+  const surname = compoundMatch ? compoundMatch[1] : first.split(/\s+/)[0];
+  return `${surname} ${year}`;
+}
 
 export function bootstrapPlatform() {
   const canvasEl = document.getElementById('scene-canvas');
@@ -37,6 +51,7 @@ export function bootstrapPlatform() {
   const modules = {
     rectusFemoris: createRectusFemorisModule(),
     hamstring: createHamstringModule(),
+    calf: createCalfModule(),
   };
 
   let activeModule = null;
@@ -56,6 +71,7 @@ export function bootstrapPlatform() {
   function lookupAnatomyInfo(id) {
     return (
       activeModule?.getAnatomyInfo(id) ||
+      modules.calf.getAnatomyInfo(id) ||
       modules.hamstring.getAnatomyInfo(id) ||
       modules.rectusFemoris.getAnatomyInfo(id) ||
       null
@@ -234,7 +250,7 @@ export function bootstrapPlatform() {
       .map((rk) => {
         const r = ALL_REFERENCES[rk];
         if (!r) return '';
-        return `<button class="ref-chip" data-open-ref="${r.id}">${r.authors.split(',')[0].split(' ')[0]} ${r.year}</button>`;
+        return `<button class="ref-chip" data-open-ref="${r.id}">${formatAuthorShort(r.authors, r.year)}</button>`;
       })
       .join('');
 
@@ -309,7 +325,10 @@ export function bootstrapPlatform() {
     const body = document.getElementById('refs-modal-body');
     const items = Object.values(ALL_REFERENCES).filter((r) => {
       if (refModuleFilter === 'shared' && r.modules.length < 2) return false;
-      if ((refModuleFilter === 'rectusFemoris' || refModuleFilter === 'hamstring') && !r.modules.includes(refModuleFilter)) {
+      if (
+        (refModuleFilter === 'rectusFemoris' || refModuleFilter === 'hamstring' || refModuleFilter === 'calf') &&
+        !r.modules.includes(refModuleFilter)
+      ) {
         return false;
       }
       if (!tokens.length) return true;
@@ -322,7 +341,7 @@ export function bootstrapPlatform() {
           .map(
             (r) => `
           <div class="ref-item" id="ref-card-${r.id}" style="${highlightId === r.id ? 'border-color:var(--accent);background:var(--accent-soft);' : ''}">
-            <div class="ref-meta">${r.category} · ${r.journal} (${r.year}) ${r.volume} · ${r.modules.map((m) => (m === 'rectusFemoris' ? '股直肌' : '腘绳肌')).join('/')}</div>
+            <div class="ref-meta">${r.category} · ${r.journal} (${r.year}) ${r.volume} · ${r.modules.map((m) => MODULE_LABEL_ZH[m] || m).join('/')}</div>
             <div class="ref-title">${r.authors} ${r.title}</div>
             <div class="ref-takeaway">${r.takeawayZh}</div>
             <div class="ref-links">
@@ -527,14 +546,25 @@ export function bootstrapPlatform() {
   const badgeEl = document.getElementById('ref-count-badge');
   if (badgeEl) badgeEl.textContent = String(getAllReferenceCount());
 
-  // Resolve deep-linked starting module (?module=hamstring or #hamstring)
+  // Resolve deep-linked starting module (?module=calf, ?module=triceps-surae, ?module=hamstring, etc.)
+  const resolveModAlias = (raw) => {
+    if (!raw) return null;
+    if (modules[raw]) return raw;
+    const norm = raw.toLowerCase();
+    if (norm === 'triceps-surae' || norm === 'tricepssurae' || norm === 'gastroc' || norm === 'soleus' || norm === 'achilles') {
+      return 'calf';
+    }
+    if (norm === 'rectus-femoris' || norm === 'rf') return 'rectusFemoris';
+    if (norm === 'hs' || norm === 'hamstrings') return 'hamstring';
+    return null;
+  };
   let startModule = 'rectusFemoris';
   try {
     const sp = new URLSearchParams(window.location.search);
-    const qMod = sp.get('module');
-    const hMod = window.location.hash.replace('#', '');
-    if (qMod && modules[qMod]) startModule = qMod;
-    else if (hMod && modules[hMod]) startModule = hMod;
+    const qMod = resolveModAlias(sp.get('module'));
+    const hMod = resolveModAlias(window.location.hash.replace('#', ''));
+    if (qMod) startModule = qMod;
+    else if (hMod) startModule = hMod;
   } catch {
     startModule = 'rectusFemoris';
   }

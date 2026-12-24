@@ -41,6 +41,7 @@ import {
 } from '../src/modules/rectusFemoris/rfSvg.js';
 import { createMaterials } from '../src/core/materials.js';
 import {
+  buildFootAndCalcaneus,
   buildFemur,
   buildPatella,
   buildPelvis,
@@ -91,6 +92,41 @@ import {
   renderHamRtsTimelineSvg,
   renderHamRunningProgressionSvg,
 } from '../src/modules/hamstring/hamSvg.js';
+import {
+  CALF_MOVEMENT_CYCLES,
+  CALF_NEUTRAL_POSE,
+  evaluateCalfMovementAt,
+  evaluateCalfRehabExerciseAt,
+  solveCalfBiomechanics,
+} from '../src/modules/calf/calfBiomechanics.js';
+import {
+  CALF_ANATOMY_INFO,
+  CALF_CLINICAL_PROCEDURES,
+  CALF_CLINICAL_TESTS,
+  CALF_INJURY_PATTERNS,
+  CALF_REFERENCES,
+  CALF_RTS_BENCHMARKS,
+  GASTROC_VS_SOLEUS_TABLE,
+  PEDRET_MG_TYPES,
+  PRAKASH_GRADES,
+} from '../src/modules/calf/calfClinicalData.js';
+import {
+  CALF_REHAB_EXERCISES,
+  CALF_REHAB_ORDER,
+  CALF_REHAB_PHASES,
+} from '../src/modules/calf/calfRehabData.js';
+import {
+  buildCalfSystem,
+  updateCalfSystem,
+} from '../src/modules/calf/calfRig.js';
+import {
+  getCalfRefShort,
+  renderCalfAxialCrossSectionSvg,
+  renderCalfBiomechCurveSvg,
+  renderCalfRehabCurveSvg,
+  renderCalfRtsComparisonSvg,
+  renderCalfRtsTimelineSvg,
+} from '../src/modules/calf/calfSvg.js';
 import { ALL_REFERENCES } from '../src/platform/references.js';
 
 console.log('Running Lower Limb Muscle Injury Lab (RF + Hamstring) integrity checks...\n');
@@ -852,7 +888,7 @@ for (const r of Object.values(HAM_REFERENCES)) {
   assert.ok(r.doi && r.doi.includes('10.'), `Invalid DOI for ${r.id}`);
   assert.ok(r.pmid === null ? ['ito2025', 'bizzini2025'].includes(r.id) : /^\d+$/.test(r.pmid), `Invalid PMID for ${r.id}`);
 }
-assert.equal(Object.keys(ALL_REFERENCES).length, 70, `Expected 70 total unified references, got ${Object.keys(ALL_REFERENCES).length}`);
+assert.equal(Object.keys(ALL_REFERENCES).length, 90, `Expected 90 total unified references, got ${Object.keys(ALL_REFERENCES).length}`);
 assert.ok(Object.keys(HAM_ANATOMY_INFO).length >= 20, 'Expected >= 20 Hamstring anatomy entries');
 assert.equal(HAM_INJURY_PATTERNS.length, 7, 'Expected 7 Hamstring injury patterns');
 assert.equal(ASKLING_TYPES.length, 2, 'Expected Askling Type I & II definitions');
@@ -1149,4 +1185,263 @@ for (const ct of clearanceTests) {
 console.log(`✓ Hamstring 3D rig verified across ${hamTestCases.length} poses: BFlh belly ${hExcursion.deepShort.bflhBelly.toFixed(2)}→${hExcursion.stretchPeak.bflhBelly.toFixed(2)} (${bflhBulge.toFixed(2)}x bulge), tendons near-constant (BFlhProx ${(bflhProxVar*100).toFixed(1)}%, BFlhDist ${(bflhDistVar*100).toFixed(1)}%, STCord ${(stCordVar*100).toFixed(1)}%, SMProx ${(smProxVar*100).toFixed(1)}%)`);
 console.log(`✓ Zero-clipping supine contact solver, prone plank & 45° Roman chair verified across 6 rehab exercises`);
 console.log(`✓ BFsh monoarticular zero-hip-lever invariance, Hickey 2022a 3×3 matrix (11 exercises), FIFA 11+ (15 bespoke SVGs) & NHE tables, 100m running SVG & all 31 Hamstring citations (total ${Object.keys(ALL_REFERENCES).length} refs) verified\n`);
+
+// ============================================================================
+// 7. CALF / TRICEPS SURAE MUSCLE INJURY LAB VERIFICATION SUITE
+// ============================================================================
+console.log('Running Calf / Triceps Surae Muscle Injury Lab verification suite...');
+
+// 7a. Verified primary literature & clinical data integrity
+const calfRefKeys = Object.keys(CALF_REFERENCES);
+assert.equal(calfRefKeys.length, 20, `Expected 20 verified Calf references, got ${calfRefKeys.length}`);
+for (const r of Object.values(CALF_REFERENCES)) {
+  assert.ok(r.doi && r.doi.includes('10.'), `Invalid Calf DOI for ${r.id}`);
+  assert.ok(r.pmid && /^\d+$/.test(r.pmid), `Invalid Calf PMID for ${r.id}`);
+  assert.ok(Number.isInteger(r.year) && r.year >= 1998, `Invalid Calf year for ${r.id}`);
+}
+assert.equal(getCalfRefShort('hebertLosier2017'), 'Hébert-Losier 2017');
+assert.ok(Object.keys(CALF_ANATOMY_INFO).length >= 18, `Expected >= 18 Calf anatomy entries, got ${Object.keys(CALF_ANATOMY_INFO).length}`);
+for (const [k, info] of Object.entries(CALF_ANATOMY_INFO)) {
+  for (const rk of info.refs || []) {
+    assert.ok(CALF_REFERENCES[rk] || ALL_REFERENCES[rk], `Broken ref ${rk} in CALF_ANATOMY_INFO.${k}`);
+  }
+}
+assert.ok(GASTROC_VS_SOLEUS_TABLE.length >= 6, 'Expected Gastroc vs Soleus comparison table');
+assert.equal(PRAKASH_GRADES.length, 4, 'Expected Prakash 0-3 MRI grades');
+assert.ok(PEDRET_MG_TYPES.length >= 5, 'Expected Pedret 2020 MG subtypes');
+assert.equal(CALF_CLINICAL_TESTS.length, 4, 'Expected 4 Calf clinical tests');
+assert.equal(CALF_INJURY_PATTERNS.length, 7, 'Expected 7 Calf injury patterns');
+assert.equal(CALF_RTS_BENCHMARKS.length, 7, 'Expected 7 Calf RTS benchmarks');
+assert.equal(Object.keys(CALF_CLINICAL_PROCEDURES).length, 2, 'Expected 2 Calf clinical procedures');
+assert.equal(CALF_REHAB_PHASES.length, 6, 'Expected 6 Green 2022 Calf rehab phases');
+assert.equal(CALF_REHAB_ORDER.length, 6, 'Expected 6 Calf rehab exercises');
+
+// 7b. Biomechanics polarity & STRICT Soleus zero-knee-lever (Silfverskiöld) invariance!
+const cNeu = solveCalfBiomechanics(CALF_NEUTRAL_POSE);
+const cSolStraight = solveCalfBiomechanics({ kneeFlexDeg: 0, ankleDeg: 18, activationContext: 'stretch' });
+const cSolBent = solveCalfBiomechanics({ kneeFlexDeg: 90, ankleDeg: 18, activationContext: 'stretch' });
+assert.equal(cSolStraight.muscles.soleus.kneeMomentArmCm, 0.0, 'Soleus knee moment arm must be strictly 0.0 cm');
+assert.equal(cSolBent.muscles.soleus.kneeMomentArmCm, 0.0, 'Soleus knee moment arm must remain strictly 0.0 cm');
+assert.equal(
+  cSolStraight.muscles.soleus.mtuDeltaPct,
+  cSolBent.muscles.soleus.mtuDeltaPct,
+  'Soleus MTU length must be 100% invariant to knee flexion angle!'
+);
+assert.ok(
+  cSolStraight.muscles.mg.mtuDeltaPct - cSolBent.muscles.mg.mtuDeltaPct > 7.0,
+  `Biarticular MG must shorten > 7% from knee 0° to 90° (got ${(cSolStraight.muscles.mg.mtuDeltaPct - cSolBent.muscles.mg.mtuDeltaPct).toFixed(2)}%)`
+);
+const cLoadStraight = solveCalfBiomechanics({ kneeFlexDeg: 5, ankleDeg: -10, activationContext: 'pushoff' });
+const cLoadBent = solveCalfBiomechanics({ kneeFlexDeg: 85, ankleDeg: -10, activationContext: 'pushoff' });
+assert.ok(
+  cLoadBent.loadShare.soleusPct > cLoadStraight.loadShare.soleusPct + 12,
+  `Soleus load share must shift strongly upward at bent knee 85° (${cLoadBent.loadShare.soleusPct}%) vs straight 5° (${cLoadStraight.loadShare.soleusPct}%)`
+);
+assert.ok(cNeu.achillesForceBw >= 0 && Number.isFinite(cNeu.gsInterfaceShearIdx), 'Invalid neutral Calf outputs');
+
+// 7c. All 5 Calf movement cycles & all 6 rehab exercises
+for (const movId of Object.keys(CALF_MOVEMENT_CYCLES)) {
+  for (let i = 0; i <= 40; i++) {
+    const ev = evaluateCalfMovementAt(movId, i / 40);
+    assert.ok(
+      Number.isFinite(ev.muscles.mg.mtuDeltaPct) &&
+        Number.isFinite(ev.muscles.soleus.mtuDeltaPct) &&
+        Number.isFinite(ev.achillesForceBw),
+      `NaN in calf movement ${movId} step ${i}`
+    );
+  }
+}
+for (const exId of CALF_REHAB_ORDER) {
+  const ex = CALF_REHAB_EXERCISES[exId];
+  assert.ok(ex && ex.contrastControl, `Missing Calf rehab exercise spec: ${exId}`);
+  for (let i = 0; i <= 20; i++) {
+    const ev = evaluateCalfRehabExerciseAt(exId, i / 20, { paramVal: ex.contrastControl.defaultVal });
+    assert.ok(
+      Number.isFinite(ev.muscles.mg.mtuDeltaPct) && Number.isFinite(ev.muscles.soleus.mtuDeltaPct),
+      `NaN in calf rehab ${exId} sample ${i}`
+    );
+  }
+  for (const rk of ex.refs || []) {
+    assert.ok(CALF_REFERENCES[rk], `Broken ref ${rk} in calf rehab ${exId}`);
+  }
+}
+const srStraight = evaluateCalfRehabExerciseAt('standingCalfRaise', 0.2, { paramVal: 2 });
+const srBent = evaluateCalfRehabExerciseAt('standingCalfRaise', 0.2, { paramVal: 35 });
+assert.ok(
+  srStraight.muscles.mg.mtuDeltaPct > srBent.muscles.mg.mtuDeltaPct + 2.5,
+  'standingCalfRaise straight-knee (2°) must stretch MG more than bent-knee (35°)'
+);
+const alfStraight = evaluateCalfRehabExerciseAt('alfredsonEccentric', 0.65, { paramVal: 0 });
+const alfBent = evaluateCalfRehabExerciseAt('alfredsonEccentric', 0.65, { paramVal: 45 });
+assert.ok(
+  alfBent.loadShare.soleusPct > alfStraight.loadShare.soleusPct + 10,
+  'alfredsonEccentric bent-knee (45°) must bias Soleus load share above straight-knee (0°)'
+);
+
+// 7d. Calf SVGs
+for (const lvl of [0.12, 0.36, 0.62, 0.88]) {
+  for (const injId of [null, 'tennisLeg', 'soleusCentralTendon', 'achillesMidportion']) {
+    const svg = renderCalfAxialCrossSectionSvg(lvl, injId, null, 2);
+    assert.ok(svg.includes('<svg') && svg.includes('</svg>'), `Invalid Calf axial SVG at ${lvl}/${injId}`);
+  }
+}
+for (const movId of Object.keys(CALF_MOVEMENT_CYCLES)) {
+  assert.ok(renderCalfBiomechCurveSvg(movId, 0.45, [0.2, 0.5]).includes('<svg'), `Invalid Calf biomech SVG for ${movId}`);
+}
+for (const inj of CALF_INJURY_PATTERNS) {
+  for (const g of [1, 2, 3, 4]) {
+    const html = renderCalfRtsTimelineSvg(inj, g);
+    assert.ok(html.includes('<svg') || html.includes('rts-redirect-box'), `Invalid Calf RTS markup for ${inj.id} G${g}`);
+  }
+}
+assert.ok(renderCalfRtsComparisonSvg('tennisLeg').includes('<svg'), 'Invalid Calf RTS comparison SVG');
+for (const exId of CALF_REHAB_ORDER) {
+  const ex = CALF_REHAB_EXERCISES[exId];
+  assert.ok(
+    renderCalfRehabCurveSvg(exId, ex.peakProgress, ex.contrastControl.presetBVal, { band: ex.curveBand, shortZh: ex.shortZh }).includes('<svg'),
+    `Invalid Calf rehab SVG for ${exId}`
+  );
+}
+
+// 7e. Headless Three.js 3D Calf Rig Verification (8 poses, Achilles constant lengths, contractile bellies, 0 NaNs)
+const cfScene = new THREE.Scene();
+const cfRoot = new THREE.Group();
+cfScene.add(cfRoot);
+const cfPel = buildPelvis(mats);
+const cfFem = buildFemur(mats);
+const cfPat = buildPatella(mats);
+const cfTib = buildTibiaAndFibula(mats);
+const cfFoot = buildFootAndCalcaneus(mats);
+cfRoot.add(cfPel.group, cfFem.group);
+cfFem.group.add(cfPat.group, cfTib.group);
+cfTib.group.position.copy(cfFem.anchors.kneeCenter);
+cfTib.group.add(cfFoot.group);
+cfFoot.group.position.set(0.02, -3.68, -0.02);
+
+const cfFN = {
+  medCondylePost: mkProbe(cfFem.group, 0.12, -4.05, -0.25),
+  latCondylePost: mkProbe(cfFem.group, -0.36, -4.05, -0.24),
+};
+const cfTN = {
+  fibulaHead: mkProbe(cfTib.group, -0.36, -0.40, -0.13),
+  fibulaApex: mkProbe(cfTib.group, -0.38, -0.31, -0.16),
+  soleusFibHead: mkProbe(cfTib.group, -0.33, -0.62, -0.18),
+  soleusTibLine: mkProbe(cfTib.group, 0.12, -1.16, -0.16),
+  soleusMidPost: mkProbe(cfTib.group, 0.00, -1.90, -0.22),
+  soleusDistPost: mkProbe(cfTib.group, 0.01, -2.76, -0.23),
+  ankleJointCenter: mkProbe(cfTib.group, 0.02, -3.68, -0.02),
+  suralProx: mkProbe(cfTib.group, -0.08, -0.35, -0.42),
+  suralDist: mkProbe(cfTib.group, -0.28, -3.56, -0.22),
+};
+const cfAN = {
+  calcPost: mkProbe(cfFoot.group, 0.02, -0.10, -0.46),
+  calcMed: mkProbe(cfFoot.group, 0.10, -0.12, -0.45),
+  calcLat: mkProbe(cfFoot.group, -0.06, -0.12, -0.45),
+  forefootPlantar: mkProbe(cfFoot.group, 0.02, -0.40, 0.72),
+};
+
+const calfSys = buildCalfSystem(mats);
+cfScene.add(calfSys.root);
+
+const calfTestPoses = [
+  { key: 'neutral', knee: 8, ankle: 0, inj: null, grade: 2, proc: null, sProg: 0 },
+  { key: 'tennisStretch', knee: 0, ankle: 28, inj: 'tennisLeg', grade: 3, proc: null, sProg: 0 },
+  { key: 'bentSoleusIso', knee: 85, ankle: 18, inj: null, grade: 2, proc: null, sProg: 0 },
+  { key: 'peakRaiseStraight', knee: 2, ankle: -36, inj: null, grade: 2, proc: null, sProg: 0 },
+  { key: 'soleusCentralTendon', knee: 45, ankle: 14, inj: 'soleusCentralTendon', grade: 3, proc: null, sProg: 0 },
+  { key: 'mgFreeAponeurosis', knee: 4, ankle: 24, inj: 'mgFreeAponeurosis', grade: 2, proc: null, sProg: 0 },
+  { key: 'achillesRepair', knee: 18, ankle: -18, inj: null, grade: 4, proc: 'achillesRepair', sProg: 0.68 },
+  { key: 'tennisLegUs', knee: 0, ankle: 20, inj: 'tennisLeg', grade: 2, proc: 'tennisLegUs', sProg: 0.50 },
+];
+
+const cfExcursion = {};
+for (const tc of calfTestPoses) {
+  const bio = solveCalfBiomechanics({ kneeFlexDeg: tc.knee, ankleDeg: tc.ankle });
+  cfPel.group.rotation.x = 0;
+  cfFem.group.rotation.x = 0;
+  cfTib.group.rotation.x = bio.pose.kneeFlexDeg * DEG2RAD;
+  cfFoot.group.rotation.x = -(bio.pose.ankleDeg || 0) * DEG2RAD;
+  cfScene.updateMatrixWorld(true);
+
+  const wp = (o) => o.getWorldPosition(new THREE.Vector3());
+  const tq = cfTib.group.getWorldQuaternion(new THREE.Quaternion());
+  const anchors = {
+    medFemCondylePostWorld: wp(cfFN.medCondylePost),
+    latFemCondylePostWorld: wp(cfFN.latCondylePost),
+    fibulaHeadWorld: wp(cfTN.fibulaHead),
+    fibulaHeadApexWorld: wp(cfTN.fibulaApex),
+    soleusFibHeadWorld: wp(cfTN.soleusFibHead),
+    soleusTibLineWorld: wp(cfTN.soleusTibLine),
+    soleusMidPostWorld: wp(cfTN.soleusMidPost),
+    soleusDistPostWorld: wp(cfTN.soleusDistPost),
+    ankleJointCenterWorld: wp(cfTN.ankleJointCenter),
+    suralProxWorld: wp(cfTN.suralProx),
+    suralDistWorld: wp(cfTN.suralDist),
+    calcanealTubPostWorld: wp(cfAN.calcPost),
+    calcanealTubMedWorld: wp(cfAN.calcMed),
+    calcanealTubLatWorld: wp(cfAN.calcLat),
+    forefootPlantarWorld: wp(cfAN.forefootPlantar),
+    shinMedialAxisWorld: new THREE.Vector3(1, 0, 0).applyQuaternion(tq),
+    shinAnteriorAxisWorld: new THREE.Vector3(0, 0, 1).applyQuaternion(tq),
+  };
+
+  updateCalfSystem(calfSys, anchors, {
+    pose: bio.pose,
+    mgDeltaPct: bio.muscles.mg.mtuDeltaPct,
+    lgDeltaPct: bio.muscles.lg.mtuDeltaPct,
+    soleusDeltaPct: bio.muscles.soleus.mtuDeltaPct,
+    achillesForceBw: bio.achillesForceBw,
+    energyDirection: bio.energyTransfer.direction,
+    energyIntensity: bio.energyTransfer.intensity,
+    activeInjuryId: tc.inj,
+    injuryGrade: tc.grade,
+    clinicalActive: Boolean(tc.proc),
+    clinicalProcedure: tc.proc,
+    clinicalProgress: tc.sProg,
+    axialLevel: 0.42,
+    animTimeSec: 1.0,
+  });
+
+  cfScene.traverse((obj) => {
+    if (obj.isMesh && obj.geometry) {
+      const pos = obj.geometry.attributes.position;
+      for (let i = 0; i < pos.array.length; i++) {
+        assert.ok(Number.isFinite(pos.array[i]), `Non-finite calf vertex at ${tc.key}`);
+      }
+    }
+  });
+
+  if (['neutral', 'tennisStretch', 'bentSoleusIso', 'peakRaiseStraight'].includes(tc.key)) {
+    const lAchMg = measureTubeCenterlineLen(calfSys.layers.achillesMgSubtendon, 20, 10);
+    const lAchLg = measureTubeCenterlineLen(calfSys.layers.achillesLgSubtendon, 20, 10);
+    const lAchSol = measureTubeCenterlineLen(calfSys.layers.achillesSolSubtendon, 20, 10);
+    const lMg = measureTubeCenterlineLen(calfSys.layers.mgBelly, 24, 14);
+    const lSol = measureTubeCenterlineLen(calfSys.layers.soleusBelly, 24, 16);
+    cfExcursion[tc.key] = { lAchMg, lAchLg, lAchSol, lMg, lSol };
+  }
+}
+
+const cfNeu = cfExcursion.neutral;
+const cfVals = Object.values(cfExcursion);
+const achMgVar = spanRatio(cfVals.map((m) => m.lAchMg), cfNeu.lAchMg);
+const achLgVar = spanRatio(cfVals.map((m) => m.lAchLg), cfNeu.lAchLg);
+const achSolVar = spanRatio(cfVals.map((m) => m.lAchSol), cfNeu.lAchSol);
+assert.ok(achMgVar <= 0.10, `Achilles MG subtendon length varied too much: ${(achMgVar * 100).toFixed(1)}%`);
+assert.ok(achLgVar <= 0.10, `Achilles LG subtendon length varied too much: ${(achLgVar * 100).toFixed(1)}%`);
+assert.ok(achSolVar <= 0.10, `Achilles Soleus subtendon length varied too much: ${(achSolVar * 100).toFixed(1)}%`);
+assert.ok(
+  cfExcursion.tennisStretch.lMg > cfExcursion.peakRaiseStraight.lMg + 0.3,
+  `MG belly must lengthen from peakRaiseStraight (${cfExcursion.peakRaiseStraight.lMg.toFixed(2)}) to tennisStretch (${cfExcursion.tennisStretch.lMg.toFixed(2)})`
+);
+assert.ok(
+  cfExcursion.bentSoleusIso.lSol > cfExcursion.peakRaiseStraight.lSol + 0.15,
+  `Soleus belly must lengthen from peakRaiseStraight (${cfExcursion.peakRaiseStraight.lSol.toFixed(2)}) to bentSoleusIso (${cfExcursion.bentSoleusIso.lSol.toFixed(2)})`
+);
+
+console.log(
+  `✓ Calf 3D rig verified across ${calfTestPoses.length} poses: MG belly ${cfExcursion.peakRaiseStraight.lMg.toFixed(2)}→${cfExcursion.tennisStretch.lMg.toFixed(2)}, ` +
+    `Soleus belly ${cfExcursion.peakRaiseStraight.lSol.toFixed(2)}→${cfExcursion.bentSoleusIso.lSol.toFixed(2)}, ` +
+    `twisted Achilles subtendons near-constant (MG ${(achMgVar*100).toFixed(1)}%, LG ${(achLgVar*100).toFixed(1)}%, SOL ${(achSolVar*100).toFixed(1)}%)`
+);
+console.log(`✓ Soleus strict zero-knee-lever invariance, 5 movement cycles, 6 Green 2022/Alfredson rehab drills, axial/RTS/rehab SVGs & 20 Calf citations (total ${Object.keys(ALL_REFERENCES).length} refs) verified\n`);
 console.log('ALL CHECKS PASSED SUCCESSFULLY.');
