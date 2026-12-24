@@ -235,7 +235,9 @@ export class LowerLimbViewer {
       calcanealTubPost: this._makeProbe(this.ankleGroup, 0.0, -0.28, -0.54),
       calcanealTubMed: this._makeProbe(this.ankleGroup, 0.12, -0.26, -0.48),
       calcanealTubLat: this._makeProbe(this.ankleGroup, -0.10, -0.29, -0.52),
-      forefootPlantar: this._makeProbe(this.ankleGroup, 0.0, -0.44, 0.78),
+      forefootPlantar: this._makeProbe(this.ankleGroup, 0.02, -0.455, 0.78),
+      forefootBall: this._makeProbe(this.ankleGroup, 0.02, -0.455, 0.55),
+      forefootToeTip: this._makeProbe(this.ankleGroup, 0.02, -0.455, 1.03),
     };
 
     this.rehabPosture = buildWholeBodyPostureLayer(this.materials);
@@ -750,12 +752,25 @@ export class LowerLimbViewer {
       this.limbPoseRoot.position.y += -0.76 - lFootW.y;
       this.limbPoseRoot.position.z += -4.8 - lFootW.z;
     } else if (this.state.poseExtra.pinForefootToStep && this.ankleProbes) {
+      if (rp) {
+        rp.leftFootPivot.rotation.x = -(this.state.pose.ankleDeg || 0) * DEG2RAD;
+      }
       this.limbPoseRoot.updateMatrixWorld(true);
-      const ffW = this.ankleProbes.forefootPlantar.getWorldPosition(new THREE.Vector3());
-      this.limbPoseRoot.position.y += (this.state.poseExtra.stepTopY ?? -7.44) - ffW.y;
-      this.limbPoseRoot.position.z += (this.state.poseExtra.stepEdgeZ ?? 0.25) - ffW.z;
+      const ballW = this.ankleProbes.forefootBall.getWorldPosition(new THREE.Vector3());
+      const toeW = this.ankleProbes.forefootToeTip.getWorldPosition(new THREE.Vector3());
+      const lowestFrontY = Math.min(ballW.y, toeW.y);
+      this.limbPoseRoot.position.y += (this.state.poseExtra.stepTopY ?? -7.44) - lowestFrontY;
+      this.limbPoseRoot.position.z += (this.state.poseExtra.stepEdgeZ ?? 0.68) - ballW.z;
     } else if (this.state.poseExtra.pinSeatedCalf && rp) {
       this.limbPoseRoot.position.set(0, 0.0, 0.0);
+      rp.leftFootPivot.rotation.x = -(this.state.pose.ankleDeg || 0) * DEG2RAD;
+      if (this.ankleProbes && rp.seatedCalfStep) {
+        this.limbPoseRoot.updateMatrixWorld(true);
+        const ballW = this.ankleProbes.forefootBall.getWorldPosition(new THREE.Vector3());
+        const toeW = this.ankleProbes.forefootToeTip.getWorldPosition(new THREE.Vector3());
+        const lowestFrontY = Math.min(ballW.y, toeW.y);
+        rp.seatedCalfStep.position.set(1.02, lowestFrontY - 0.24, ballW.z + 0.48);
+      }
     } else if (this.state.poseExtra.pinHeelOnBridgeBox && rp) {
       this.limbPoseRoot.updateMatrixWorld(true);
       const heelWorld = rp.rightFootSoleProbe.getWorldPosition(new THREE.Vector3());

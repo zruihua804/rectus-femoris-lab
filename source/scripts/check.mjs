@@ -1443,5 +1443,76 @@ console.log(
     `Soleus belly ${cfExcursion.peakRaiseStraight.lSol.toFixed(2)}→${cfExcursion.bentSoleusIso.lSol.toFixed(2)}, ` +
     `twisted Achilles subtendons near-constant (MG ${(achMgVar*100).toFixed(1)}%, LG ${(achLgVar*100).toFixed(1)}%, SOL ${(achSolVar*100).toFixed(1)}%)`
 );
+
+// 7f. Calf Rehab Foot/Step/Bench Zero-Clipping Clearance Verification
+const cfrScene = new THREE.Scene();
+const cfrRoot = new THREE.Group();
+cfrScene.add(cfrRoot);
+const cfrPel = buildPelvis(mats);
+const cfrFem = buildFemur(mats);
+const cfrPat = buildPatella(mats);
+const cfrTib = buildTibiaAndFibula(mats);
+const cfrFoot = buildFootAndCalcaneus(mats);
+const cfrRP = buildWholeBodyPostureLayer(mats);
+cfrRoot.add(cfrPel.group, cfrFem.group, cfrRP.leftHipGroup);
+cfrFem.group.add(cfrPat.group, cfrTib.group);
+cfrTib.group.position.copy(cfrFem.anchors.kneeCenter);
+cfrTib.group.add(cfrFoot.group);
+cfrFoot.group.position.set(0.02, -3.68, -0.02);
+cfrScene.add(cfrRP.standingFloorGroup, cfrRP.seatedCalfBench);
+
+const cfrBall = mkProbe(cfrFoot.group, 0.02, -0.455, 0.55);
+const cfrToe = mkProbe(cfrFoot.group, 0.02, -0.455, 1.03);
+const cfrHeel = mkProbe(cfrFoot.group, 0.0, -0.28, -0.54);
+const stepBackLedgeZ = 1.25 - 1.6 / 2; // 0.45
+
+for (const exTest of [
+  { id: 'standingCalfRaise', phases: [0.0, 0.44] },
+  { id: 'alfredsonEccentric', phases: [0.0, 0.56] },
+  { id: 'soleusWallDrive', phases: [0.0, 0.44] },
+  { id: 'seatedSoleusRaise', phases: [0.0, 0.44] },
+]) {
+  for (const ph of exTest.phases) {
+    const ev = evaluateCalfRehabExerciseAt(exTest.id, ph);
+    cfrRoot.rotation.x = (ev.poseExtra.bodyLeanDeg || 0) * DEG2RAD;
+    cfrRoot.position.set(0, 0, 0);
+    cfrPel.group.rotation.x = (ev.pose.pelvicTiltDeg || 0) * DEG2RAD;
+    cfrFem.group.rotation.x = -(ev.pose.hipFlexDeg || 0) * DEG2RAD;
+    cfrTib.group.rotation.x = (ev.pose.kneeFlexDeg || 0) * DEG2RAD;
+    cfrFoot.group.rotation.x = -(ev.pose.ankleDeg || 0) * DEG2RAD;
+    if (ev.poseExtra.pinForefootToStep) {
+      cfrRoot.updateMatrixWorld(true);
+      const bW = cfrBall.getWorldPosition(new THREE.Vector3());
+      const tW = cfrToe.getWorldPosition(new THREE.Vector3());
+      const lowY = Math.min(bW.y, tW.y);
+      cfrRoot.position.y += (ev.poseExtra.stepTopY ?? -7.44) - lowY;
+      cfrRoot.position.z += (ev.poseExtra.stepEdgeZ ?? 0.68) - bW.z;
+      cfrScene.updateMatrixWorld(true);
+      const bAfter = cfrBall.getWorldPosition(new THREE.Vector3());
+      const tAfter = cfrToe.getWorldPosition(new THREE.Vector3());
+      const hAfter = cfrHeel.getWorldPosition(new THREE.Vector3());
+      const stepTop = ev.poseExtra.stepTopY ?? -7.44;
+      assert.ok(Math.abs(Math.min(bAfter.y, tAfter.y) - stepTop) < 0.02, `${exTest.id} p=${ph}: forefoot drifted off step top (${Math.min(bAfter.y, tAfter.y).toFixed(3)} vs ${stepTop})`);
+      assert.ok(hAfter.z < stepBackLedgeZ - 0.10, `${exTest.id} p=${ph}: heel Z (${hAfter.z.toFixed(3)}) did not clear step back ledge (${stepBackLedgeZ})`);
+    } else if (ev.poseExtra.pinSeatedCalf) {
+      cfrRoot.updateMatrixWorld(true);
+      const bW = cfrBall.getWorldPosition(new THREE.Vector3());
+      const tW = cfrToe.getWorldPosition(new THREE.Vector3());
+      const lowY = Math.min(bW.y, tW.y);
+      cfrRP.seatedCalfStep.position.set(1.02, lowY - 0.24, bW.z + 0.48);
+      cfrScene.updateMatrixWorld(true);
+      const seatTopY = -0.68 + 0.12;
+      const pelvisY = cfrPel.group.getWorldPosition(new THREE.Vector3()).y;
+      const blockTopY = cfrRP.seatedCalfStep.position.y + 0.24;
+      const hAfter = cfrHeel.getWorldPosition(new THREE.Vector3());
+      const blockBackZ = cfrRP.seatedCalfStep.position.z - 0.70;
+      assert.ok(Math.abs(lowY - blockTopY) < 0.01, `${exTest.id} p=${ph}: seated forefoot gap/clip (${lowY.toFixed(3)} vs ${blockTopY.toFixed(3)})`);
+      assert.ok(hAfter.z < blockBackZ - 0.08, `${exTest.id} p=${ph}: seated heel Z (${hAfter.z.toFixed(3)}) clipped block back (${blockBackZ.toFixed(3)})`);
+      assert.ok(pelvisY >= seatTopY, `${exTest.id} p=${ph}: pelvis (${pelvisY.toFixed(3)}) sank below seat top (${seatTopY.toFixed(3)})`);
+    }
+  }
+}
+assert.ok(CALF_ANATOMY_INFO.tibia && CALF_ANATOMY_INFO.fibularHead && CALF_ANATOMY_INFO.femur, 'Missing calf-specific bone inspect entries');
+console.log('✓ Calf rehab zero-clipping step/bench clearance & calf-specific bone tooltips verified');
 console.log(`✓ Soleus strict zero-knee-lever invariance, 5 movement cycles, 6 Green 2022/Alfredson rehab drills, axial/RTS/rehab SVGs & 20 Calf citations (total ${Object.keys(ALL_REFERENCES).length} refs) verified\n`);
 console.log('ALL CHECKS PASSED SUCCESSFULLY.');

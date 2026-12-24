@@ -2162,14 +2162,27 @@ body.theme-light .hub-tag {
     grid-template-columns: 1fr;
   }
   .topbar {
+    height: auto;
+    flex-wrap: wrap;
+    padding: 6px 8px;
     gap: 5px;
-    padding: 0 8px;
   }
   .brand-text h1 {
+    display: block;
+    font-size: 12.5px;
+  }
+  #btn-toggle-sidebar {
     display: none;
   }
+  .module-switcher {
+    order: 3;
+    width: 100%;
+    justify-content: space-between;
+  }
   .mod-pill {
-    padding: 4px 7px;
+    flex: 1;
+    text-align: center;
+    padding: 4px 4px;
     font-size: 11px;
   }
   .topbar-actions .pill-btn {

@@ -21,15 +21,15 @@ import {
 } from '../../core/math.js';
 
 export const CALF_CAMERA_PRESETS = {
-  obliquePosterior: { pos: [-3.9, -5.8, -5.8], target: [-0.02, -6.15, -0.22] },
+  obliquePosterior: { pos: [-4.3, -5.8, -6.2], target: [-0.02, -6.15, -0.22] },
   posterior: { pos: [-0.02, -6.1, -7.2], target: [-0.02, -6.15, -0.22] },
   medial: { pos: [6.8, -6.15, -0.5], target: [0.02, -6.2, -0.18] },
   lateral: { pos: [-6.8, -6.15, -0.5], target: [-0.06, -6.2, -0.18] },
   soleusClose: { pos: [-2.8, -5.5, -3.8], target: [-0.04, -5.9, -0.22] },
   achillesClose: { pos: [-2.4, -7.35, -3.0], target: [-0.02, -7.55, -0.35] },
-  rehabStep: { pos: [-9.8, -4.6, -4.2], target: [0.15, -5.6, 0.25] },
-  rehabSeated: { pos: [-11.5, -3.2, -2.5], target: [0.35, -4.6, 2.2] },
-  rehabWall: { pos: [-11.8, -4.2, -3.8], target: [0.25, -5.2, 0.4] },
+  rehabStep: { pos: [-12.2, -3.2, -3.8], target: [0.2, -4.3, 0.4] },
+  rehabSeated: { pos: [-12.6, -1.6, 2.0], target: [0.4, -2.2, 2.4] },
+  rehabWall: { pos: [-13.0, -3.0, -3.6], target: [0.3, -4.1, 0.4] },
 };
 
 export const CALF_VISUAL_PRESETS = {

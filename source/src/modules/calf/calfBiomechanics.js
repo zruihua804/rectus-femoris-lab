@@ -292,8 +292,9 @@ export function evaluateCalfRehabExerciseAt(exerciseId, progress01, opts = {}) {
       { t: 1.0, ankle: -28 },
     ];
     const s = sampleCycleKeyframes(kf, p, ['ankle']);
-    const bio = solveCalfBiomechanics({ hipFlexDeg: 0, kneeFlexDeg: kneeDeg, ankleDeg: s.ankle, loadContext: kneeDeg < 15 ? 'explosivePush' : 'enduranceRun' });
-    const baseBio = solveCalfBiomechanics({ hipFlexDeg: 0, kneeFlexDeg: 4, ankleDeg: s.ankle, loadContext: 'explosivePush' });
+    const hipDeg = Math.round(kneeDeg * 0.72);
+    const bio = solveCalfBiomechanics({ hipFlexDeg: hipDeg, kneeFlexDeg: kneeDeg, ankleDeg: s.ankle, loadContext: kneeDeg < 15 ? 'explosivePush' : 'enduranceRun' });
+    const baseBio = solveCalfBiomechanics({ hipFlexDeg: Math.round(4 * 0.72), kneeFlexDeg: 4, ankleDeg: s.ankle, loadContext: 'explosivePush' });
     return {
       ...bio,
       progress: p,
@@ -301,8 +302,8 @@ export function evaluateCalfRehabExerciseAt(exerciseId, progress01, opts = {}) {
       poseExtra: {
         propMode: 'calfStepFloor',
         pinForefootToStep: true,
-        bodyLeanDeg: 4,
-        leftHipFlexDeg: 0,
+        bodyLeanDeg: Math.round(kneeDeg * 0.12) + 2,
+        leftHipFlexDeg: hipDeg,
         leftKneeFlexDeg: kneeDeg,
       },
     };
@@ -310,8 +311,9 @@ export function evaluateCalfRehabExerciseAt(exerciseId, progress01, opts = {}) {
 
   if (exerciseId === 'bentKneeIsoHold') {
     const kneeDeg = param ?? 55;
-    const bio = solveCalfBiomechanics({ hipFlexDeg: 40, kneeFlexDeg: kneeDeg, ankleDeg: 6, loadContext: 'enduranceRun' });
-    const baseBio = solveCalfBiomechanics({ hipFlexDeg: 40, kneeFlexDeg: 55, ankleDeg: 6, loadContext: 'enduranceRun' });
+    const hipDeg = Math.round(kneeDeg * 0.80);
+    const bio = solveCalfBiomechanics({ hipFlexDeg: hipDeg, kneeFlexDeg: kneeDeg, ankleDeg: 6, loadContext: 'enduranceRun' });
+    const baseBio = solveCalfBiomechanics({ hipFlexDeg: Math.round(55 * 0.80), kneeFlexDeg: 55, ankleDeg: 6, loadContext: 'enduranceRun' });
     return {
       ...bio,
       progress: p,
@@ -319,8 +321,8 @@ export function evaluateCalfRehabExerciseAt(exerciseId, progress01, opts = {}) {
       poseExtra: {
         propMode: 'calfStepFloor',
         pinForefootToStep: true,
-        bodyLeanDeg: 10,
-        leftHipFlexDeg: 32,
+        bodyLeanDeg: 6,
+        leftHipFlexDeg: hipDeg,
         leftKneeFlexDeg: kneeDeg,
       },
     };
@@ -335,8 +337,9 @@ export function evaluateCalfRehabExerciseAt(exerciseId, progress01, opts = {}) {
       { t: 1.0, ankle: 12 },
     ];
     const s = sampleCycleKeyframes(kf, p, ['ankle']);
-    const bio = solveCalfBiomechanics({ hipFlexDeg: 22, kneeFlexDeg: kneeDeg, ankleDeg: s.ankle, loadContext: 'explosivePush' });
-    const baseBio = solveCalfBiomechanics({ hipFlexDeg: 22, kneeFlexDeg: 42, ankleDeg: s.ankle, loadContext: 'explosivePush' });
+    const hipDeg = Math.round(kneeDeg * 0.85) + 12;
+    const bio = solveCalfBiomechanics({ hipFlexDeg: hipDeg, kneeFlexDeg: kneeDeg, ankleDeg: s.ankle, loadContext: 'explosivePush' });
+    const baseBio = solveCalfBiomechanics({ hipFlexDeg: Math.round(42 * 0.85) + 12, kneeFlexDeg: 42, ankleDeg: s.ankle, loadContext: 'explosivePush' });
     return {
       ...bio,
       progress: p,
@@ -344,9 +347,9 @@ export function evaluateCalfRehabExerciseAt(exerciseId, progress01, opts = {}) {
       poseExtra: {
         propMode: 'calfStepFloor',
         pinForefootToStep: true,
-        bodyLeanDeg: 28,
-        leftHipFlexDeg: 48,
-        leftKneeFlexDeg: 65,
+        bodyLeanDeg: 22,
+        leftHipFlexDeg: Math.round(kneeDeg * 0.85) + 16,
+        leftKneeFlexDeg: Math.min(72, kneeDeg + 18),
       },
     };
   }
@@ -387,8 +390,9 @@ export function evaluateCalfRehabExerciseAt(exerciseId, progress01, opts = {}) {
     { t: 1.0, ankle: 14 },
   ];
   const s = sampleCycleKeyframes(kf, p, ['ankle']);
-  const bio = solveCalfBiomechanics({ hipFlexDeg: 0, kneeFlexDeg: kneeDeg, ankleDeg: s.ankle, loadContext: kneeDeg < 15 ? 'explosivePush' : 'enduranceRun' });
-  const baseBio = solveCalfBiomechanics({ hipFlexDeg: 0, kneeFlexDeg: 4, ankleDeg: s.ankle, loadContext: 'explosivePush' });
+  const hipDeg = Math.round(kneeDeg * 0.72);
+  const bio = solveCalfBiomechanics({ hipFlexDeg: hipDeg, kneeFlexDeg: kneeDeg, ankleDeg: s.ankle, loadContext: kneeDeg < 15 ? 'explosivePush' : 'enduranceRun' });
+  const baseBio = solveCalfBiomechanics({ hipFlexDeg: Math.round(4 * 0.72), kneeFlexDeg: 4, ankleDeg: s.ankle, loadContext: 'explosivePush' });
   return {
     ...bio,
     progress: p,
@@ -396,8 +400,8 @@ export function evaluateCalfRehabExerciseAt(exerciseId, progress01, opts = {}) {
     poseExtra: {
       propMode: 'calfStepFloor',
       pinForefootToStep: true,
-      bodyLeanDeg: 2,
-      leftHipFlexDeg: 0,
+      bodyLeanDeg: Math.round(kneeDeg * 0.12) + 2,
+      leftHipFlexDeg: hipDeg,
       leftKneeFlexDeg: kneeDeg,
     },
   };

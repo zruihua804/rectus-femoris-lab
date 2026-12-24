@@ -633,25 +633,25 @@ export function buildWholeBodyPostureLayer(mats) {
   gliderDiscMesh.position.set(2.04, -7.97, -1.8);
   standingFloorGroup.add(gliderDiscMesh);
 
-  const calfStepBox = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.56, 2.2), matAccentMat);
-  calfStepBox.position.set(1.02, -7.72, 0.85);
+  const calfStepBox = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.56, 1.6), matAccentMat);
+  calfStepBox.position.set(1.02, -7.72, 1.25);
   standingFloorGroup.add(calfStepBox);
 
   // Seated Calf Raise Bench & Forefoot Block
   const seatedCalfBench = new THREE.Group();
-  const scSeat = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.24, 3.6), matSurfaceMat);
-  scSeat.position.set(1.02, -0.58, -1.65);
+  const scSeat = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.24, 3.8), matSurfaceMat);
+  scSeat.position.set(1.02, -0.68, 1.35);
   seatedCalfBench.add(scSeat);
-  for (const lz of [-2.95, -0.35]) {
-    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.15, 7.32, 12), matSurfaceMat);
-    leg.position.set(1.02, -4.34, lz);
+  for (const lz of [-0.15, 2.85]) {
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.15, 4.27, 12), matSurfaceMat);
+    leg.position.set(1.02, -2.92, lz);
     seatedCalfBench.add(leg);
   }
-  const scFloor = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.10, 8.2), matSurfaceMat);
-  scFloor.position.set(1.02, -8.02, 0.95);
+  const scFloor = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.10, 7.6), matSurfaceMat);
+  scFloor.position.set(1.02, -5.10, 2.55);
   seatedCalfBench.add(scFloor);
-  const scStep = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.52, 1.5), matAccentMat);
-  scStep.position.set(1.02, -7.74, 4.4);
+  const scStep = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.48, 1.4), matAccentMat);
+  scStep.position.set(1.02, -4.81, 4.85);
   seatedCalfBench.add(scStep);
 
   // Seated Reclined Leg Extension Bench
@@ -769,6 +769,7 @@ export function buildWholeBodyPostureLayer(mats) {
     gliderDiscMesh,
     calfStepBox,
     seatedCalfBench,
+    seatedCalfStep: scStep,
     benchGroup,
     backrestPivot,
     supineMatGroup,
