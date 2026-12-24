@@ -888,7 +888,7 @@ for (const r of Object.values(HAM_REFERENCES)) {
   assert.ok(r.doi && r.doi.includes('10.'), `Invalid DOI for ${r.id}`);
   assert.ok(r.pmid === null ? ['ito2025', 'bizzini2025'].includes(r.id) : /^\d+$/.test(r.pmid), `Invalid PMID for ${r.id}`);
 }
-assert.equal(Object.keys(ALL_REFERENCES).length, 90, `Expected 90 total unified references, got ${Object.keys(ALL_REFERENCES).length}`);
+assert.equal(Object.keys(ALL_REFERENCES).length, 92, `Expected 92 total unified references, got ${Object.keys(ALL_REFERENCES).length}`);
 assert.ok(Object.keys(HAM_ANATOMY_INFO).length >= 20, 'Expected >= 20 Hamstring anatomy entries');
 assert.equal(HAM_INJURY_PATTERNS.length, 7, 'Expected 7 Hamstring injury patterns');
 assert.equal(ASKLING_TYPES.length, 2, 'Expected Askling Type I & II definitions');
@@ -1193,14 +1193,17 @@ console.log('Running Calf / Triceps Surae Muscle Injury Lab verification suite..
 
 // 7a. Verified primary literature & clinical data integrity
 const calfRefKeys = Object.keys(CALF_REFERENCES);
-assert.equal(calfRefKeys.length, 20, `Expected 20 verified Calf references, got ${calfRefKeys.length}`);
+assert.equal(calfRefKeys.length, 22, `Expected 22 verified Calf references, got ${calfRefKeys.length}`);
+assert.ok(CALF_REFERENCES.doral2010 && CALF_REFERENCES.szaro2009, 'Missing Doral 2010 / Szaro 2009 Achilles anatomy references');
+assert.equal(CALF_ANATOMY_INFO.suralNerve, undefined, 'suralNerve must be removed from CALF_ANATOMY_INFO');
+assert.ok(CALF_ANATOMY_INFO.achillesTendon, 'Missing unified achillesTendon anatomy entry');
 for (const r of Object.values(CALF_REFERENCES)) {
   assert.ok(r.doi && r.doi.includes('10.'), `Invalid Calf DOI for ${r.id}`);
   assert.ok(r.pmid && /^\d+$/.test(r.pmid), `Invalid Calf PMID for ${r.id}`);
   assert.ok(Number.isInteger(r.year) && r.year >= 1998, `Invalid Calf year for ${r.id}`);
 }
 assert.equal(getCalfRefShort('hebertLosier2017'), 'Hébert-Losier 2017');
-assert.ok(Object.keys(CALF_ANATOMY_INFO).length >= 18, `Expected >= 18 Calf anatomy entries, got ${Object.keys(CALF_ANATOMY_INFO).length}`);
+assert.ok(Object.keys(CALF_ANATOMY_INFO).length >= 16, `Expected >= 16 Calf anatomy entries, got ${Object.keys(CALF_ANATOMY_INFO).length}`);
 for (const [k, info] of Object.entries(CALF_ANATOMY_INFO)) {
   for (const rk of info.refs || []) {
     assert.ok(CALF_REFERENCES[rk] || ALL_REFERENCES[rk], `Broken ref ${rk} in CALF_ANATOMY_INFO.${k}`);
@@ -1341,7 +1344,38 @@ const cfAN = {
 };
 
 const calfSys = buildCalfSystem(mats);
+assert.equal(calfSys.layers.suralNerve, undefined, 'suralNerve layer must be removed from calfRig');
+assert.equal(calfSys.layers.achillesMgSubtendon, undefined, 'Separate subtendon meshes must be replaced by unified achillesTendon');
+assert.ok(calfSys.layers.achillesTendon, 'Unified achillesTendon mesh must exist');
 cfScene.add(calfSys.root);
+
+const measureRingSpan = (mesh, radSegs, ringIdx) => {
+  const posAttr = mesh.geometry.attributes.position;
+  const base = ringIdx * radSegs;
+  let minD = Infinity;
+  let maxD = -Infinity;
+  const c = ringCentroid(posAttr, radSegs, ringIdx);
+  for (let j = 0; j < radSegs; j++) {
+    const dx = posAttr.getX(base + j) - c.x;
+    const dz = posAttr.getZ(base + j) - c.z;
+    const r = Math.hypot(dx, dz);
+    if (r < minD) minD = r;
+    if (r > maxD) maxD = r;
+  }
+  return maxD * 2;
+};
+
+const measurePartialTubeLen = (mesh, startRing, endRing, radSegs) => {
+  const posAttr = mesh.geometry.attributes.position;
+  let total = 0;
+  let prev = null;
+  for (let i = startRing; i <= endRing; i++) {
+    const c = ringCentroid(posAttr, radSegs, i);
+    if (prev) total += c.distanceTo(prev);
+    prev = c;
+  }
+  return total;
+};
 
 const calfTestPoses = [
   { key: 'neutral', knee: 8, ankle: 0, inj: null, grade: 2, proc: null, sProg: 0 },
@@ -1412,23 +1446,27 @@ for (const tc of calfTestPoses) {
   });
 
   if (['neutral', 'tennisStretch', 'bentSoleusIso', 'peakRaiseStraight'].includes(tc.key)) {
-    const lAchMg = measureTubeCenterlineLen(calfSys.layers.achillesMgSubtendon, 20, 10);
-    const lAchLg = measureTubeCenterlineLen(calfSys.layers.achillesLgSubtendon, 20, 10);
-    const lAchSol = measureTubeCenterlineLen(calfSys.layers.achillesSolSubtendon, 20, 10);
-    const lMg = measureTubeCenterlineLen(calfSys.layers.mgBelly, 24, 14);
-    const lSol = measureTubeCenterlineLen(calfSys.layers.soleusBelly, 24, 16);
-    cfExcursion[tc.key] = { lAchMg, lAchLg, lAchSol, lMg, lSol };
+    const lAchFree = measurePartialTubeLen(calfSys.layers.achillesTendon, 20, 40, 20);
+    const lAchFull = measureTubeCenterlineLen(calfSys.layers.achillesTendon, 40, 20);
+    const lMg = measureTubeCenterlineLen(calfSys.layers.mgBelly, 26, 16);
+    const lSol = measureTubeCenterlineLen(calfSys.layers.soleusBelly, 26, 18);
+    cfExcursion[tc.key] = { lAchFree, lAchFull, lMg, lSol };
+    if (tc.key === 'neutral') {
+      const distRing = ringCentroid(calfSys.layers.achillesTendon.geometry.attributes.position, 20, 40);
+      assert.ok(distRing.distanceTo(anchors.calcanealTubPostWorld) < 0.05, `Unified Achilles distal ring detached from calcaneus (${distRing.distanceTo(anchors.calcanealTubPostWorld).toFixed(3)})`);
+      const wProx = measureRingSpan(calfSys.layers.achillesTendon, 20, 2);
+      const wWaist = measureRingSpan(calfSys.layers.achillesTendon, 20, 29);
+      const wFlare = measureRingSpan(calfSys.layers.achillesTendon, 20, 40);
+      assert.ok(wProx > wWaist * 1.6, `Proximal aponeurosis width (${wProx.toFixed(3)}) must exceed waist (${wWaist.toFixed(3)})`);
+      assert.ok(wFlare > wWaist * 1.25, `Calcaneal enthesis flare (${wFlare.toFixed(3)}) must exceed waist (${wWaist.toFixed(3)})`);
+    }
   }
 }
 
 const cfNeu = cfExcursion.neutral;
 const cfVals = Object.values(cfExcursion);
-const achMgVar = spanRatio(cfVals.map((m) => m.lAchMg), cfNeu.lAchMg);
-const achLgVar = spanRatio(cfVals.map((m) => m.lAchLg), cfNeu.lAchLg);
-const achSolVar = spanRatio(cfVals.map((m) => m.lAchSol), cfNeu.lAchSol);
-assert.ok(achMgVar <= 0.10, `Achilles MG subtendon length varied too much: ${(achMgVar * 100).toFixed(1)}%`);
-assert.ok(achLgVar <= 0.10, `Achilles LG subtendon length varied too much: ${(achLgVar * 100).toFixed(1)}%`);
-assert.ok(achSolVar <= 0.10, `Achilles Soleus subtendon length varied too much: ${(achSolVar * 100).toFixed(1)}%`);
+const achFreeVar = spanRatio(cfVals.map((m) => m.lAchFree), cfNeu.lAchFree);
+assert.ok(achFreeVar <= 0.05, `Unified free Achilles length varied too much: ${(achFreeVar * 100).toFixed(1)}%`);
 assert.ok(
   cfExcursion.tennisStretch.lMg > cfExcursion.peakRaiseStraight.lMg + 0.3,
   `MG belly must lengthen from peakRaiseStraight (${cfExcursion.peakRaiseStraight.lMg.toFixed(2)}) to tennisStretch (${cfExcursion.tennisStretch.lMg.toFixed(2)})`
@@ -1441,7 +1479,7 @@ assert.ok(
 console.log(
   `✓ Calf 3D rig verified across ${calfTestPoses.length} poses: MG belly ${cfExcursion.peakRaiseStraight.lMg.toFixed(2)}→${cfExcursion.tennisStretch.lMg.toFixed(2)}, ` +
     `Soleus belly ${cfExcursion.peakRaiseStraight.lSol.toFixed(2)}→${cfExcursion.bentSoleusIso.lSol.toFixed(2)}, ` +
-    `twisted Achilles subtendons near-constant (MG ${(achMgVar*100).toFixed(1)}%, LG ${(achLgVar*100).toFixed(1)}%, SOL ${(achSolVar*100).toFixed(1)}%)`
+    `unified continuous Achilles free cord near-constant (${(achFreeVar*100).toFixed(1)}%), suralNerve removed`
 );
 
 // 7f. Calf Rehab Foot/Step/Bench Zero-Clipping Clearance Verification
@@ -1514,5 +1552,5 @@ for (const exTest of [
 }
 assert.ok(CALF_ANATOMY_INFO.tibia && CALF_ANATOMY_INFO.fibularHead && CALF_ANATOMY_INFO.femur, 'Missing calf-specific bone inspect entries');
 console.log('✓ Calf rehab zero-clipping step/bench clearance & calf-specific bone tooltips verified');
-console.log(`✓ Soleus strict zero-knee-lever invariance, 5 movement cycles, 6 Green 2022/Alfredson rehab drills, axial/RTS/rehab SVGs & 20 Calf citations (total ${Object.keys(ALL_REFERENCES).length} refs) verified\n`);
+console.log(`✓ Soleus strict zero-knee-lever invariance, 5 movement cycles, 6 Green 2022/Alfredson rehab drills, axial/RTS/rehab SVGs & 22 Calf citations (total ${Object.keys(ALL_REFERENCES).length} refs) verified\n`);
 console.log('ALL CHECKS PASSED SUCCESSFULLY.');

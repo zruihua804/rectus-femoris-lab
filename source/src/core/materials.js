@@ -16,6 +16,7 @@ function createAnatomicalTextures() {
       muscleMapWarm: null,
       muscleMapDeep: null,
       muscleMapRose: null,
+      achillesUnifiedTex: null,
     };
   }
 
@@ -119,6 +120,29 @@ function createAnatomicalTextures() {
   const mDeep = buildMuscleMap('#a8324a', '#91263d', '#c7697b');
   const mRose = buildMuscleMap('#c9516d', '#b33d5a', '#df8599');
 
+  // 3. Unified Achilles Tendon fibrous collagen map (ivory-cream + gentle ~22° spiraled fiber striations)
+  const achC = makeCanvas(256, 256);
+  const achCtx = achC.getContext('2d');
+  const achGrad = achCtx.createLinearGradient(0, 0, 0, 256);
+  achGrad.addColorStop(0.0, '#eef1f5');
+  achGrad.addColorStop(0.28, '#f5f0e5');
+  achGrad.addColorStop(0.72, '#ebe3d2');
+  achGrad.addColorStop(1.0, '#f4efe2');
+  achCtx.fillStyle = achGrad;
+  achCtx.fillRect(0, 0, 256, 256);
+  for (let i = -64; i < 320; i += 5) {
+    achCtx.beginPath();
+    achCtx.moveTo(i, 0);
+    achCtx.bezierCurveTo(i + 18, 86, i + 44, 172, i + 64, 256);
+    achCtx.strokeStyle = i % 10 === 0 ? 'rgba(255,255,255,0.42)' : 'rgba(182,166,138,0.22)';
+    achCtx.lineWidth = i % 10 === 0 ? 1.8 : 1.1;
+    achCtx.stroke();
+  }
+  for (let x = 0; x < 256; x += 6) {
+    achCtx.fillStyle = x % 12 === 0 ? 'rgba(255,255,255,0.14)' : 'rgba(160,148,128,0.08)';
+    achCtx.fillRect(x, 0, 2, 256);
+  }
+
   const wrapTex = (canvas, isColor = true) => {
     const t = new THREE.CanvasTexture(canvas);
     t.wrapS = THREE.ClampToEdgeWrapping;
@@ -137,6 +161,7 @@ function createAnatomicalTextures() {
     muscleMapWarm: wrapTex(mWarm, true),
     muscleMapDeep: wrapTex(mDeep, true),
     muscleMapRose: wrapTex(mRose, true),
+    achillesUnifiedTex: wrapTex(achC, true),
   };
 }
 
@@ -573,6 +598,19 @@ export function createMaterials() {
       transparent: true,
       opacity: 0.36,
       depthWrite: false,
+      side: THREE.DoubleSide,
+    }),
+    achillesUnified: new THREE.MeshPhysicalMaterial({
+      color: 0xffffff,
+      map: tex.achillesUnifiedTex,
+      emissive: 0x292524,
+      emissiveIntensity: 0.08,
+      roughness: 0.34,
+      metalness: 0.03,
+      clearcoat: 0.16,
+      clearcoatRoughness: 0.42,
+      transparent: true,
+      opacity: 1.0,
       side: THREE.DoubleSide,
     }),
     achillesMgMat: new THREE.MeshStandardMaterial({

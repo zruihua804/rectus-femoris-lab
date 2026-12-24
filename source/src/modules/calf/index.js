@@ -47,12 +47,11 @@ import {
 
 const CALF_LAYER_CONFIGS = [
   { key: 'bones', label: '胫骨 / 腓骨 / 跟骨结节 / 足弓', color: '#eae1cf' },
-  { key: 'gastroc', label: '腓肠肌 (MG / LG + GA/FGA 腱膜)', color: '#fb7185' },
+  { key: 'gastroc', label: '腓肠肌 (MG 内侧低位 / LG 外侧高位)', color: '#fb7185' },
   { key: 'gsInterface', label: '腓-比交界滑动面 (GS Interface)', color: '#22d3ee' },
   { key: 'soleus', label: '比目鱼肌 (CT 中央腱 + MA/LA)', color: '#c084fc' },
-  { key: 'achilles', label: '三条螺旋扭转跟腱亚腱', color: '#fde68a' },
-  { key: 'plantaris', label: '跖肌腱 (Plantaris)', color: '#38bdf8' },
-  { key: 'suralNerve', label: '腓肠神经 (Sural Nerve)', color: '#fde047' },
+  { key: 'achilles', label: '小腿三头肌总腱 / 连续跟腱 (GA/FGA→跟骨)', color: '#f4efe2' },
+  { key: 'plantaris', label: '跖肌腱 (Plantaris)', color: '#cbd5e1' },
   { key: 'synergists', label: '深后/外侧协同 (胫后/踇屈/腓骨)', color: '#10b981' },
   { key: 'energyFlow', label: '踝-膝能量传递矢量', color: '#38bdf8' },
   { key: 'axialRing', label: '3D 横断面指示环', color: '#7dd3fc' },
@@ -665,7 +664,7 @@ export function createCalfModule() {
 
   return {
     id: 'calf',
-    brandSubZh: 'Calf Injury Lab · 腓肠肌/比目鱼肌三腱膜 · 扭转跟腱 · Tennis Leg',
+    brandSubZh: 'Calf Injury Lab · 腓肠肌/比目鱼肌三腱膜 · 连续统一跟腱 · Tennis Leg',
     modes: [
       { id: 'anatomy', label: '解剖与腱膜', mobileLabel: '解剖' },
       { id: 'biomech', label: '膝踝联动', mobileLabel: '力学' },

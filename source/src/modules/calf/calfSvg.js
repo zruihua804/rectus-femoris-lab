@@ -1,7 +1,7 @@
 /**
  * modules/calf/calfSvg.js
  * Synchronized 2D educational SVG renderers for Calf / Triceps Surae Muscle Injury Lab:
- *   1. 4-level posterior-leg axial cross-section (Popliteal MG/LG -> Soleus MA/CT/LA -> Distal FGA/GS -> Twisted Achilles + Plantaris + Sural Nerve)
+ *   1. 4-level posterior-leg axial cross-section (Popliteal MG/LG -> Soleus MA/CT/LA -> Distal FGA/GS -> Unified Achilles Waist + Plantaris)
  *   2. 3-muscle biomechanics curve highlighting Soleus vs MG/LG knee-angle dissociation!
  *   3. 4-phase RTS timeline & 7-pattern comparative benchmark chart
  *   4. Calf rehab curve comparing Straight-Knee vs Bent-Knee contrast
@@ -26,7 +26,7 @@ export function renderCalfAxialCrossSectionSvg(level01, activeInjuryId = null, c
 
   if (lvl < 0.24) {
     title = '上段 · 腘窝远端与 MG/LG 双头起源';
-    desc = '后浅层为饱满的腓肠肌内/外侧头（MG/LG），间沟内可见细小腓肠神经与小隐静脉；深层紧贴比目鱼肌上部。';
+    desc = '后浅层为饱满的腓肠肌内/外侧头（MG/LG），深层紧贴比目鱼肌上部并开始汇入连续后侧腱膜。';
     body = `
       <ellipse cx="130" cy="62" rx="22" ry="18" fill="#d9cbb1" fill-opacity="0.34" stroke="#d9cbb1" stroke-width="1.4"/>
       <text x="130" y="65" text-anchor="middle" font-size="8.5" fill="#eae1cf">胫骨</text>
@@ -38,8 +38,6 @@ export function renderCalfAxialCrossSectionSvg(level01, activeInjuryId = null, c
       <text x="164" y="121" text-anchor="middle" font-size="8.5" fill="#fff1f2" font-weight="700">MG 内侧头</text>
       <ellipse cx="94" cy="122" rx="30" ry="18" fill="#be3d5a" fill-opacity="0.80"/>
       <text x="94" y="125" text-anchor="middle" font-size="8.5" fill="#fff1f2" font-weight="700">LG 外侧头</text>
-      <circle cx="128" cy="134" r="5" fill="#fde047"/>
-      <text x="128" y="148" text-anchor="middle" font-size="7.2" fill="#fde047">腓肠N</text>
     `;
   } else if (lvl < 0.56) {
     title = '中上段 · 比目鱼肌三大腱膜 (MA/CT/LA) 与 GS 界面';
@@ -80,27 +78,28 @@ export function renderCalfAxialCrossSectionSvg(level01, activeInjuryId = null, c
       ${fgaHot ? `<ellipse cx="146" cy="119" rx="34" ry="8" fill="#ef4444" fill-opacity="0.45" stroke="#ef4444" stroke-width="1.5"/>` : ''}
       <path d="M94,121 Q132,126 178,118" fill="none" stroke="#f8fafc" stroke-width="5" stroke-linecap="round"/>
       <text x="136" y="138" text-anchor="middle" font-size="8" fill="#f8fafc" font-weight="700">GA / FGA 游离腱膜</text>
-      <circle cx="80" cy="118" r="5" fill="#fde047"/>
-      <text x="64" y="121" text-anchor="end" font-size="7" fill="#fde047">腓肠N</text>
-      <circle cx="174" cy="108" r="4" fill="#38bdf8"/>
+      <circle cx="174" cy="108" r="4" fill="#e2e8f0"/>
+      <text x="195" y="111" font-size="6.8" fill="#cbd5e1">跖肌腱</text>
     `;
   } else {
-    title = '跟腱扭转区（止点上 2–6 cm）· 三条螺旋亚腱';
-    desc = 'Edama 2015 / Pękala 2017：MG（浅外, ~28°）、LG（深前外, ~136°）与 SOL（内前, ~129°）外旋交织；内侧跖肌腱、外侧腓肠神经紧邻。';
+    title = '跟腱中段“腰部”横断面 · 止点上 2–6 cm';
+    desc = 'Doral 2010 / Szaro 2009：小腿三头肌连续腱膜融合为单一肾形/卵圆形总腱（前缘轻度凹平），虚线示内部 MG/LG/SOL 胶原束分区而非分离索带。';
+    const achStroke = activeInjuryId === 'achillesMtjRupture' || clinicalProc === 'achillesRepair' ? '#ef4444' : '#cbd5e1';
     body = `
       <ellipse cx="142" cy="48" rx="15" ry="13" fill="#d9cbb1" fill-opacity="0.34" stroke="#d9cbb1" stroke-width="1.2"/>
       <circle cx="88" cy="62" r="8" fill="#d9cbb1" fill-opacity="0.30" stroke="#d9cbb1" stroke-width="1.2"/>
-      <ellipse cx="124" cy="116" rx="34" ry="20" fill="#1e293b" stroke="${activeInjuryId === 'achillesMtjRupture' || clinicalProc === 'achillesRepair' ? '#ef4444' : '#94a3b8'}" stroke-width="2"/>
-      <ellipse cx="114" cy="123" rx="14" ry="8" fill="#fef3c7" fill-opacity="0.92"/>
-      <text x="114" y="126" text-anchor="middle" font-size="6.8" fill="#451a03" font-weight="700">MG 28°</text>
-      <ellipse cx="109" cy="109" rx="13" ry="8" fill="#e2e8f0" fill-opacity="0.90"/>
-      <text x="109" y="112" text-anchor="middle" font-size="6.6" fill="#0f172a" font-weight="700">LG 136°</text>
-      <ellipse cx="137" cy="111" rx="15" ry="10" fill="#fde68a" fill-opacity="0.92"/>
-      <text x="137" y="114" text-anchor="middle" font-size="6.5" fill="#451a03" font-weight="700">SOL 129°</text>
-      <circle cx="164" cy="107" r="4.5" fill="#38bdf8"/>
-      <text x="174" y="109" font-size="7" fill="#38bdf8">跖肌腱</text>
-      <circle cx="80" cy="120" r="5" fill="#fde047"/>
-      <text x="72" y="123" text-anchor="end" font-size="7" fill="#fde047">腓肠N</text>
+      <!-- Single unified continuous kidney/oval Achilles tendon cross-section -->
+      <path d="M92,115 C92,100 112,101 124,102 C136,101 156,100 156,115 C156,130 139,134 124,134 C109,134 92,130 92,115 Z"
+            fill="#f4efe2" fill-opacity="0.96" stroke="${achStroke}" stroke-width="2.2"/>
+      <!-- Delicate internal dashed fascicle boundaries (Doral 2010 / Szaro 2009 / Pękala 2017) -->
+      <path d="M94,117 Q124,121 154,115" fill="none" stroke="#94a3b8" stroke-width="1.0" stroke-dasharray="3 2.5"/>
+      <path d="M121,102 L127,118" fill="none" stroke="#94a3b8" stroke-width="1.0" stroke-dasharray="3 2.5"/>
+      <text x="124" y="128" text-anchor="middle" font-size="6.8" fill="#475569" font-weight="700">MG 浅层束</text>
+      <text x="108" y="112" text-anchor="middle" font-size="6.3" fill="#475569">LG</text>
+      <text x="140" y="112" text-anchor="middle" font-size="6.3" fill="#475569">SOL</text>
+      <circle cx="164" cy="110" r="4.2" fill="#e2e8f0" stroke="#94a3b8" stroke-width="0.9"/>
+      <text x="174" y="112" font-size="7" fill="#cbd5e1">跖肌腱</text>
+      <text x="124" y="147" text-anchor="middle" font-size="6.9" fill="#94a3b8">单一连续跟腱（虚线仅示内部纤维束分区）</text>
     `;
   }
 

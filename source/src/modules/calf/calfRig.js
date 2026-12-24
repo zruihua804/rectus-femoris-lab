@@ -5,8 +5,8 @@
  *   - Cyan Gastrocnemius-Soleus intermuscular shear interface (GS Interface)
  *   - Monoarticular Soleus (tibia/fibula origin ONLY -> strictly invariant to knee flexion!)
  *     with 3 internal aponeuroses: Golden Central Tendon (CT), Medial Aponeurosis (MA), Lateral Aponeurosis (LA)
- *   - 3 helically twisted Achilles subtendons (MG ~28°, LG ~136°, SOL ~129° per Pękala 2017)
- *   - Plantaris tendon + posterolateral Sural Nerve + 3 deep posterior synergists
+ *   - 1 continuous unified Triceps Surae Aponeurosis -> Achilles Tendon (Doral 2010; Szaro 2009)
+ *   - Plantaris tendon + 3 deep posterior synergists (Sural nerve removed per anatomy refinement)
  *   - 7 injury 3D overlays (4 severity grades) + 2 clinical/surgical sequences (Achilles Repair & Tennis Leg Dynamic US)
  */
 import * as THREE from 'three';
@@ -36,30 +36,30 @@ export const CALF_VISUAL_PRESETS = {
   fullAnatomy: {
     labelZh: '全层实体解剖',
     boneOpacity: 1.0,
-    mgOpacity: 0.90,
-    soleusOpacity: 0.90,
-    layers: { bones: true, gastroc: true, soleus: true, achilles: true, plantaris: true, suralNerve: true, gsInterface: true, synergists: false },
+    mgOpacity: 0.94,
+    soleusOpacity: 0.94,
+    layers: { bones: true, gastroc: true, soleus: true, achilles: true, plantaris: false, gsInterface: false, synergists: false },
   },
   xrayAponeurosis: {
-    labelZh: '透视三腱膜与扭转跟腱',
+    labelZh: '透视三腱膜与跟腱',
     boneOpacity: 0.80,
-    mgOpacity: 0.28,
-    soleusOpacity: 0.34,
-    layers: { bones: true, gastroc: true, soleus: true, achilles: true, plantaris: true, suralNerve: true, gsInterface: true, synergists: false },
+    mgOpacity: 0.30,
+    soleusOpacity: 0.36,
+    layers: { bones: true, gastroc: true, soleus: true, achilles: true, plantaris: true, gsInterface: true, synergists: false },
   },
   soleusFocus: {
     labelZh: '隐藏腓肠肌 · 专看比目鱼肌',
     boneOpacity: 0.86,
     mgOpacity: 0.0,
-    soleusOpacity: 0.36,
-    layers: { bones: true, gastroc: false, soleus: true, achilles: true, plantaris: true, suralNerve: true, gsInterface: true, synergists: false },
+    soleusOpacity: 0.38,
+    layers: { bones: true, gastroc: false, soleus: true, achilles: true, plantaris: true, gsInterface: true, synergists: false },
   },
   tendonSkeleton: {
-    labelZh: '纯腱膜与神经骨架',
+    labelZh: '纯腱膜与跟腱骨架',
     boneOpacity: 0.55,
     mgOpacity: 0.06,
     soleusOpacity: 0.06,
-    layers: { bones: true, gastroc: true, soleus: true, achilles: true, plantaris: true, suralNerve: true, gsInterface: true, synergists: false },
+    layers: { bones: true, gastroc: true, soleus: true, achilles: true, plantaris: true, gsInterface: true, synergists: false },
   },
 };
 
@@ -93,18 +93,82 @@ function updateEllipticalBelly(mesh, curve, s0, s1, totalLen, segU, segV, axisRe
   mesh.geometry.computeVertexNormals();
 }
 
+function smooth01(t) {
+  const c = clamp(t, 0, 1);
+  return c * c * (3 - 2 * c);
+}
+
+function updateUnifiedAchillesMesh(mesh, curve, s0, s1, totalLen, segU, segV, axisRef) {
+  const frames = computeCurveFramesArc(curve, s0, s1, totalLen, segU, axisRef);
+  const pos = mesh.geometry.attributes.position;
+  for (let i = 0; i <= segU; i++) {
+    const f = frames[i];
+    const u = i / segU; // 0 = proximal broad aponeurotic fan, 1 = flared calcaneal enthesis
+    let rx;
+    let rz;
+    let cupAnt = 0;
+    let antFlat = 0;
+
+    if (u < 0.35) {
+      const t = smooth01(u / 0.35);
+      rx = lerp(0.275, 0.188, t);
+      rz = lerp(0.024, 0.045, t);
+      cupAnt = 0.048 * (1 - t); // concave anteriorly to cradle posterior soleus
+    } else if (u < 0.56) {
+      const t = smooth01((u - 0.35) / 0.21);
+      rx = lerp(0.188, 0.118, t);
+      rz = lerp(0.045, 0.066, t);
+    } else if (u < 0.80) {
+      const t = (u - 0.56) / 0.24;
+      const waistDip = Math.sin(t * Math.PI);
+      rx = lerp(0.118, 0.094, t) - 0.014 * waistDip;
+      rz = lerp(0.066, 0.070, t);
+      antFlat = 0.013 * waistDip;
+    } else {
+      const t = smooth01((u - 0.80) / 0.20);
+      rx = lerp(0.094, 0.148, t);
+      rz = lerp(0.070, 0.052, t);
+    }
+
+    if (u < 0.06) {
+      const fade = smooth01(u / 0.06);
+      rx *= lerp(0.80, 1.0, fade);
+      rz *= lerp(0.48, 1.0, fade);
+    }
+
+    // Subtle progressive internal collagen twist feel along Z/X without separating into cords
+    const twistShift = Math.sin(u * Math.PI * 0.5) * 0.008;
+
+    for (let j = 0; j < segV; j++) {
+      const ang = (j / segV) * Math.PI * 2;
+      const ca = Math.cos(ang);
+      const sa = Math.sin(ang);
+      // Cup medial/lateral edges gently forward around soleus proximally; slight anterior kidney concavity at waist
+      const antMod = cupAnt * (ca * ca - 0.35) - (sa > 0 ? antFlat * sa * sa : 0);
+      const medOff = ca * rx + sa * twistShift;
+      const antOff = sa * rz + antMod;
+      pos.setXYZ(
+        i * segV + j,
+        f.pt.x + f.medial.x * medOff + f.anterior.x * antOff,
+        f.pt.y + f.medial.y * medOff + f.anterior.y * antOff,
+        f.pt.z + f.medial.z * medOff + f.anterior.z * antOff
+      );
+    }
+  }
+  pos.needsUpdate = true;
+  mesh.geometry.computeVertexNormals();
+}
+
 export function buildCalfSystem(mats) {
   const root = new THREE.Group();
 
-  // 1. Gastrocnemius Group (MG + LG + broad GA/FGA aponeurosis sheet + GS shear interface)
+  // 1. Gastrocnemius Group (MG lower & fuller medial head + LG higher lateral head)
   const gastrocGroup = new THREE.Group();
-  const mgBelly = new THREE.Mesh(createGridBufferGeometry(24, 14, true), mats.calfMgMuscle.clone());
+  const mgBelly = new THREE.Mesh(createGridBufferGeometry(26, 16, true), mats.calfMgMuscle.clone());
   tagAnatomy(mgBelly, 'mgBelly');
-  const lgBelly = new THREE.Mesh(createGridBufferGeometry(22, 14, true), mats.calfLgMuscle.clone());
+  const lgBelly = new THREE.Mesh(createGridBufferGeometry(24, 16, true), mats.calfLgMuscle.clone());
   tagAnatomy(lgBelly, 'lgBelly');
-  const gastrocAponeurosis = new THREE.Mesh(createGridBufferGeometry(20, 10, true), mats.tendonSilver.clone());
-  tagAnatomy(gastrocAponeurosis, 'gastrocAponeurosis');
-  gastrocGroup.add(mgBelly, lgBelly, gastrocAponeurosis);
+  gastrocGroup.add(mgBelly, lgBelly);
   root.add(gastrocGroup);
 
   const gsInterfaceGroup = new THREE.Group();
@@ -113,9 +177,9 @@ export function buildCalfSystem(mats) {
   gsInterfaceGroup.add(gastrocSoleusInterface);
   root.add(gsInterfaceGroup);
 
-  // 2. Soleus Group (Belly + Golden Central Tendon CT + Silver MA & LA aponeuroses)
+  // 2. Soleus Group (Wide horseshoe belly + Golden Central Tendon CT + Silver MA & LA aponeuroses)
   const soleusGroup = new THREE.Group();
-  const soleusBelly = new THREE.Mesh(createGridBufferGeometry(24, 16, true), mats.calfSoleusMuscle.clone());
+  const soleusBelly = new THREE.Mesh(createGridBufferGeometry(26, 18, true), mats.calfSoleusMuscle.clone());
   tagAnatomy(soleusBelly, 'soleusBelly');
   const soleusCentralTendon = new THREE.Mesh(createGridBufferGeometry(22, 10, true), mats.centralTendon.clone());
   tagAnatomy(soleusCentralTendon, 'soleusCentralTendon');
@@ -126,29 +190,19 @@ export function buildCalfSystem(mats) {
   soleusGroup.add(soleusBelly, soleusCentralTendon, soleusMedialApo, soleusLateralApo);
   root.add(soleusGroup);
 
-  // 3. Helically Twisted Achilles Subtendons (MG ~28°, LG ~136°, SOL ~129°)
+  // 3. SINGLE Continuous Unified Triceps Surae Aponeurosis -> Achilles Tendon (Doral 2010; Szaro 2009)
   const achillesGroup = new THREE.Group();
-  const achillesMgSubtendon = new THREE.Mesh(createGridBufferGeometry(20, 10, true), mats.achillesMgMat.clone());
-  tagAnatomy(achillesMgSubtendon, 'achillesMgSubtendon');
-  const achillesLgSubtendon = new THREE.Mesh(createGridBufferGeometry(20, 10, true), mats.achillesLgMat.clone());
-  tagAnatomy(achillesLgSubtendon, 'achillesLgSubtendon');
-  const achillesSolSubtendon = new THREE.Mesh(createGridBufferGeometry(20, 10, true), mats.achillesSolMat.clone());
-  tagAnatomy(achillesSolSubtendon, 'achillesSolSubtendon');
-  achillesGroup.add(achillesMgSubtendon, achillesLgSubtendon, achillesSolSubtendon);
+  const achillesTendon = new THREE.Mesh(createGridBufferGeometry(40, 20, true), mats.achillesUnified.clone());
+  tagAnatomy(achillesTendon, 'achillesTendon');
+  achillesGroup.add(achillesTendon);
   root.add(achillesGroup);
 
-  // 4. Plantaris Tendon & Sural Nerve
+  // 4. Plantaris Tendon (subtle ivory cord along medial Achilles border)
   const plantarisGroup = new THREE.Group();
-  const plantarisTendon = new THREE.Mesh(createGridBufferGeometry(24, 8, true), mats.axialRingEdge.clone());
+  const plantarisTendon = new THREE.Mesh(createGridBufferGeometry(24, 8, true), mats.tendonSilver.clone());
   tagAnatomy(plantarisTendon, 'plantarisTendon');
   plantarisGroup.add(plantarisTendon);
   root.add(plantarisGroup);
-
-  const suralGroup = new THREE.Group();
-  const suralNerve = new THREE.Mesh(createGridBufferGeometry(22, 8, true), mats.sciaticNerve.clone());
-  tagAnatomy(suralNerve, 'suralNerve');
-  suralGroup.add(suralNerve);
-  root.add(suralGroup);
 
   // 5. Deep Posterior Synergists
   const synergistGroup = new THREE.Group();
@@ -180,10 +234,9 @@ export function buildCalfSystem(mats) {
     clinicalGroup.add(sMesh);
   }
   const repairGapHalo = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.025, 10, 24), mats.injuryTear.clone());
-  const suralShield = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.90, 12), mats.aclCleavage.clone());
   const shearUpArrow = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.22, 10), new THREE.MeshBasicMaterial({ color: 0xf43f5e }));
   const shearDownArrow = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.22, 10), new THREE.MeshBasicMaterial({ color: 0x22d3ee }));
-  clinicalGroup.add(repairGapHalo, suralShield, shearUpArrow, shearDownArrow);
+  clinicalGroup.add(repairGapHalo, shearUpArrow, shearDownArrow);
   root.add(clinicalGroup);
 
   // 8. Energy Flow Chevrons & Axial Cross-Section Ring
@@ -211,7 +264,6 @@ export function buildCalfSystem(mats) {
       gastrocGroup,
       mgBelly,
       lgBelly,
-      gastrocAponeurosis,
       gsInterfaceGroup,
       gastrocSoleusInterface,
       soleusGroup,
@@ -220,13 +272,9 @@ export function buildCalfSystem(mats) {
       soleusMedialApo,
       soleusLateralApo,
       achillesGroup,
-      achillesMgSubtendon,
-      achillesLgSubtendon,
-      achillesSolSubtendon,
+      achillesTendon,
       plantarisGroup,
       plantarisTendon,
-      suralGroup,
-      suralNerve,
       synergists: synergistGroup,
       tibPostMesh,
       fhlMesh,
@@ -238,7 +286,6 @@ export function buildCalfSystem(mats) {
       clinicalGroup,
       repairSutures,
       repairGapHalo,
-      suralShield,
       shearUpArrow,
       shearDownArrow,
       energyGroup,
@@ -257,8 +304,6 @@ export function updateCalfSystem(rig, anchors, state = {}) {
     soleusTibLineWorld,
     soleusMidPostWorld,
     soleusDistPostWorld,
-    suralProxWorld,
-    suralDistWorld,
     calcanealTubPostWorld,
     calcanealTubMedWorld,
     calcanealTubLatWorld,
@@ -282,65 +327,71 @@ export function updateCalfSystem(rig, anchors, state = {}) {
     animTimeSec = 0,
   } = state;
 
-  // Constant-length free Achilles subtendons (excursion absorbed by contractile bellies!)
-  const L_ACH_MG = 1.24;
-  const L_ACH_LG = 1.32;
-  const L_ACH_SOL = 0.96;
+  const pCalcInsert = calcanealTubPostWorld.clone().addScaledVector(postAxis, 0.015);
 
-  // --- 1. MG Path (Medial Condyle -> Posteromedial Calf -> Superficial Lateral Calcaneus ~28° twist) ---
-  const mgMid = soleusMidPostWorld.clone().addScaledVector(medAxis, 0.21).addScaledVector(postAxis, 0.26);
-  const mgDist = soleusDistPostWorld.clone().addScaledVector(medAxis, 0.14).addScaledVector(postAxis, 0.18);
-  const mgCurve = mkCurve([medFemCondylePostWorld, mgMid, mgDist, calcanealTubPostWorld.clone().addScaledVector(postAxis, 0.05)]);
+  // --- 0. Unified Triceps Surae Aponeurosis -> Achilles Tendon Centerline ---
+  const condyleMid = medFemCondylePostWorld.clone().lerp(latFemCondylePostWorld, 0.50);
+  const pApoTop = condyleMid.clone().lerp(soleusMidPostWorld, 0.58).addScaledVector(postAxis, 0.14);
+  const pGastrocMtj = soleusMidPostWorld.clone().lerp(soleusDistPostWorld, 0.52).addScaledVector(postAxis, 0.16);
+  const pSolMtj = soleusDistPostWorld.clone().addScaledVector(postAxis, 0.13);
+  const pAchWaist = pSolMtj.clone().lerp(pCalcInsert, 0.58).addScaledVector(postAxis, 0.045);
+
+  const tricepsCurve = mkCurve([pApoTop, pGastrocMtj, pSolMtj, pAchWaist, pCalcInsert]);
+  const L_triceps = tricepsCurve.getLength();
+  // Anchor unified tendon upward from calcaneal insertion by constant physiological arc length
+  const L_CONFLUENCE = clamp(L_triceps - 0.22, 1.40, 2.15);
+  const sAchStart = Math.max(0.18, L_triceps - L_CONFLUENCE);
+  updateUnifiedAchillesMesh(layers.achillesTendon, tricepsCurve, sAchStart, L_triceps, L_triceps, 40, 20, medAxis);
+
+  // --- 1. MG Path (Medial Condyle -> Fuller & LOWER medial head tapering flush onto unified aponeurosis) ---
+  const mgMid = soleusMidPostWorld.clone().addScaledVector(medAxis, 0.18).addScaledVector(postAxis, 0.25);
+  const mgMergePt = ptAtArc(tricepsCurve, Math.max(0.3, L_triceps - 1.48), L_triceps).addScaledVector(medAxis, 0.05).addScaledVector(postAxis, 0.025);
+  const mgCurve = mkCurve([medFemCondylePostWorld, mgMid, mgMergePt, pCalcInsert]);
   const L_mgTot = mgCurve.getLength();
-  const s_mgEnd = Math.max(0.45, L_mgTot - L_ACH_MG);
-  const mgBulge = clamp(Math.pow(2.55 / Math.max(0.8, s_mgEnd), 0.56), 0.78, 1.48);
+  const s_mgEnd = Math.max(0.55, L_mgTot - 1.48);
+  const mgBulge = clamp(Math.pow(2.35 / Math.max(0.8, s_mgEnd), 0.54), 0.80, 1.44);
 
   updateEllipticalBelly(
     layers.mgBelly,
     mgCurve,
     0.0,
-    s_mgEnd * 0.94,
+    s_mgEnd,
     L_mgTot,
-    24,
-    14,
+    26,
+    16,
     medAxis,
-    (t) => (0.06 + 0.195 * Math.sin(Math.pow(t, 0.72) * Math.PI)) * mgBulge,
-    (t) => (0.055 + 0.145 * Math.sin(Math.pow(t, 0.72) * Math.PI)) * mgBulge
+    (t) => (0.055 + 0.195 * Math.sin(Math.pow(t, 0.68) * Math.PI * 0.94 + 0.05)) * (t > 0.80 ? lerp(1.0, 0.34, smooth01((t - 0.80) / 0.20)) : 1.0) * mgBulge,
+    (t) => (0.05 + 0.145 * Math.sin(Math.pow(t, 0.68) * Math.PI * 0.94 + 0.05)) * (t > 0.80 ? lerp(1.0, 0.26, smooth01((t - 0.80) / 0.20)) : 1.0) * mgBulge
   );
 
-  // --- 2. LG Path (Lateral Condyle -> Posterolateral Calf -> Deep Anterior-Lateral Twist ~136°) ---
-  const lgMid = soleusMidPostWorld.clone().addScaledVector(medAxis, -0.22).addScaledVector(postAxis, 0.24);
-  const lgDist = soleusDistPostWorld.clone().addScaledVector(medAxis, -0.14).addScaledVector(postAxis, 0.15);
-  const lgCurve = mkCurve([latFemCondylePostWorld, lgMid, lgDist, calcanealTubLatWorld.clone().addScaledVector(antAxis, 0.03)]);
+  // --- 2. LG Path (Lateral Condyle -> Slightly HIGHER lateral head tapering onto unified aponeurosis) ---
+  const lgMid = soleusMidPostWorld.clone().addScaledVector(medAxis, -0.19).addScaledVector(postAxis, 0.23);
+  const lgMergePt = ptAtArc(tricepsCurve, Math.max(0.25, L_triceps - 1.72), L_triceps).addScaledVector(medAxis, -0.05).addScaledVector(postAxis, 0.025);
+  const lgCurve = mkCurve([latFemCondylePostWorld, lgMid, lgMergePt, pCalcInsert]);
   const L_lgTot = lgCurve.getLength();
-  const s_lgEnd = Math.max(0.45, L_lgTot - L_ACH_LG);
-  const lgBulge = clamp(Math.pow(2.40 / Math.max(0.8, s_lgEnd), 0.56), 0.78, 1.46);
+  const s_lgEnd = Math.max(0.50, L_lgTot - 1.72);
+  const lgBulge = clamp(Math.pow(2.15 / Math.max(0.8, s_lgEnd), 0.54), 0.80, 1.42);
 
   updateEllipticalBelly(
     layers.lgBelly,
     lgCurve,
     0.0,
-    s_lgEnd * 0.92,
+    s_lgEnd,
     L_lgTot,
-    22,
-    14,
+    24,
+    16,
     medAxis,
-    (t) => (0.055 + 0.165 * Math.sin(Math.pow(t, 0.75) * Math.PI)) * lgBulge,
-    (t) => (0.05 + 0.125 * Math.sin(Math.pow(t, 0.75) * Math.PI)) * lgBulge
+    (t) => (0.05 + 0.168 * Math.sin(Math.pow(t, 0.72) * Math.PI * 0.94 + 0.05)) * (t > 0.80 ? lerp(1.0, 0.34, smooth01((t - 0.80) / 0.20)) : 1.0) * lgBulge,
+    (t) => (0.046 + 0.126 * Math.sin(Math.pow(t, 0.72) * Math.PI * 0.94 + 0.05)) * (t > 0.80 ? lerp(1.0, 0.26, smooth01((t - 0.80) / 0.20)) : 1.0) * lgBulge
   );
 
-  // Broad GA / FGA sheet lining deep face of MG/LG
-  const gaStart = medFemCondylePostWorld.clone().lerp(latFemCondylePostWorld, 0.40).lerp(mgMid, 0.45).addScaledVector(antAxis, 0.08);
-  const gaEnd = ptAtArc(mgCurve, s_mgEnd + 0.14, L_mgTot).addScaledVector(medAxis, -0.06).addScaledVector(antAxis, 0.06);
-  const gaCurve = mkCurve([gaStart, mgMid.clone().lerp(lgMid, 0.42).addScaledVector(antAxis, 0.09), gaEnd]);
-  updateTubeFromCurve(layers.gastrocAponeurosis, gaCurve, 20, 10, (t) => ({ rx: lerp(0.24, 0.14, t), rz: 0.022 }), medAxis);
-
-  // --- 3. Monoarticular Soleus (Tibia/Fibula origin ONLY -> invariant to knee flexion!) ---
+  // --- 3. Monoarticular Soleus (Wide horseshoe belly flanking MG/LG, descending LOW into anterior wall of Achilles) ---
   const solTop = soleusFibHeadWorld.clone().lerp(soleusTibLineWorld, 0.50).addScaledVector(postAxis, 0.04);
-  const solCurve = mkCurve([solTop, soleusMidPostWorld.clone().addScaledVector(postAxis, 0.06), soleusDistPostWorld.clone().addScaledVector(postAxis, 0.05), calcanealTubMedWorld]);
+  const solDistMerge = ptAtArc(tricepsCurve, Math.max(0.45, L_triceps - 0.88), L_triceps).addScaledVector(antAxis, 0.045);
+  const solCurve = mkCurve([solTop, soleusMidPostWorld.clone().addScaledVector(postAxis, 0.055), solDistMerge, pCalcInsert]);
   const L_solTot = solCurve.getLength();
-  const s_solEnd = Math.max(0.45, L_solTot - L_ACH_SOL);
-  const solBulge = clamp(Math.pow(2.35 / Math.max(0.8, s_solEnd), 0.56), 0.78, 1.48);
+  const s_solEnd = Math.max(0.55, L_solTot - 0.88);
+  const solBulge = clamp(Math.pow(2.40 / Math.max(0.8, s_solEnd), 0.54), 0.80, 1.44);
 
   updateEllipticalBelly(
     layers.soleusBelly,
@@ -348,17 +399,17 @@ export function updateCalfSystem(rig, anchors, state = {}) {
     0.0,
     s_solEnd,
     L_solTot,
-    24,
-    16,
+    26,
+    18,
     medAxis,
-    (t) => (0.09 + 0.255 * Math.sin(Math.pow(t, 0.68) * Math.PI * 0.92 + 0.08)) * solBulge,
-    (t) => (0.065 + 0.145 * Math.sin(Math.pow(t, 0.68) * Math.PI * 0.92 + 0.08)) * solBulge
+    (t) => (0.095 + 0.285 * Math.sin(Math.pow(t, 0.65) * Math.PI * 0.93 + 0.06)) * (t > 0.78 ? lerp(1.0, 0.36, smooth01((t - 0.78) / 0.22)) : 1.0) * solBulge,
+    (t) => (0.062 + 0.132 * Math.sin(Math.pow(t, 0.65) * Math.PI * 0.93 + 0.06)) * (t > 0.78 ? lerp(1.0, 0.28, smooth01((t - 0.78) / 0.22)) : 1.0) * solBulge
   );
 
-  // Golden Central Tendon (CT) running down posterior midline of Soleus
-  const ctTop = ptAtArc(solCurve, 0.28, L_solTot).addScaledVector(postAxis, 0.08);
-  const ctBot = ptAtArc(solCurve, s_solEnd + 0.08, L_solTot).addScaledVector(postAxis, 0.04);
-  updateTubeFromCurve(layers.soleusCentralTendon, mkCurve([ctTop, ctTop.clone().lerp(ctBot, 0.5).addScaledVector(postAxis, 0.02), ctBot]), 22, 10, (t) => ({ rx: lerp(0.058, 0.044, t), rz: lerp(0.09, 0.042, t) }), medAxis);
+  // Golden Central Tendon (CT) merging seamlessly into anterior wall of unified Achilles tendon
+  const ctTop = ptAtArc(solCurve, 0.30, L_solTot).addScaledVector(postAxis, 0.08);
+  const ctBot = ptAtArc(tricepsCurve, Math.max(0.45, L_triceps - 0.92), L_triceps).addScaledVector(antAxis, 0.032);
+  updateTubeFromCurve(layers.soleusCentralTendon, mkCurve([ctTop, ctTop.clone().lerp(ctBot, 0.5).addScaledVector(postAxis, 0.02), ctBot]), 22, 10, (t) => ({ rx: lerp(0.056, 0.042, t), rz: lerp(0.086, 0.040, t) }), medAxis);
 
   // Silver Medial Aponeurosis (MA) & Lateral Aponeurosis (LA)
   const maCurve = mkCurve([
@@ -375,64 +426,38 @@ export function updateCalfSystem(rig, anchors, state = {}) {
   ]);
   updateTubeFromCurve(layers.soleusLateralApo, laCurve, 18, 8, (t) => ({ rx: 0.024, rz: lerp(0.10, 0.045, t) }), medAxis);
 
-  // Cyan GS Intermuscular Shear Plane between Gastroc GA and Soleus CT
+  // Cyan GS Intermuscular Shear Plane between deep face of MG/LG and Soleus
   const gsShift = clinicalActive && clinicalProcedure === 'tennisLegUs' ? Math.sin(animTimeSec * 4) * 0.05 : 0;
-  const gsTop = soleusMidPostWorld.clone().addScaledVector(postAxis, 0.16);
-  const gsBot = soleusDistPostWorld.clone().addScaledVector(postAxis, 0.14 + gsShift * 0.4);
+  const gsTop = soleusMidPostWorld.clone().addScaledVector(postAxis, 0.155);
+  const gsBot = soleusDistPostWorld.clone().addScaledVector(postAxis, 0.135 + gsShift * 0.4);
   updateTubeFromCurve(layers.gastrocSoleusInterface, mkCurve([gsTop, gsTop.clone().lerp(gsBot, 0.5).addScaledVector(postAxis, 0.015), gsBot]), 18, 10, (t) => ({ rx: lerp(0.28, 0.17, t), rz: 0.016 }), medAxis);
 
-  // --- 4. Three Helically Twisted Achilles Subtendons (constant lengths!) ---
-  const buildHelicalSubtendon = (mesh, pStart, pEnd, twistRad, startRad, endRad, phase0) => {
-    const pts = [];
-    for (let i = 0; i <= 6; i++) {
-      const t = i / 6;
-      const base = pStart.clone().lerp(pEnd, t);
-      const ang = phase0 + t * twistRad;
-      const swirlR = Math.sin(t * Math.PI) * 0.052;
-      base.addScaledVector(medAxis, Math.cos(ang) * swirlR);
-      base.addScaledVector(postAxis, Math.sin(ang) * swirlR);
-      pts.push(base);
-    }
-    updateTubeFromCurve(mesh, mkCurve(pts), 20, 10, (t) => ({ rx: lerp(startRad, endRad, t), rz: lerp(startRad * 0.85, endRad * 0.9, t) }), medAxis);
-  };
-
-  buildHelicalSubtendon(layers.achillesMgSubtendon, ptAtArc(mgCurve, s_mgEnd, L_mgTot), calcanealTubPostWorld.clone().addScaledVector(medAxis, -0.04).addScaledVector(postAxis, 0.04), 28 * (Math.PI / 180), 0.058, 0.048, 0.2);
-  buildHelicalSubtendon(layers.achillesLgSubtendon, ptAtArc(lgCurve, s_lgEnd, L_lgTot), calcanealTubLatWorld.clone().addScaledVector(antAxis, 0.02), -136 * (Math.PI / 180), 0.052, 0.042, 2.3);
-  buildHelicalSubtendon(layers.achillesSolSubtendon, ptAtArc(solCurve, s_solEnd, L_solTot), calcanealTubMedWorld.clone().addScaledVector(antAxis, 0.02), -129 * (Math.PI / 180), 0.068, 0.056, -1.6);
-
-  // --- 5. Plantaris Tendon & Sural Nerve ---
+  // --- 4. Plantaris Tendon (subtle cord hugging medial border of unified Achilles tendon) ---
   const plCurve = mkCurve([
     latFemCondylePostWorld.clone().addScaledVector(postAxis, 0.04),
-    soleusMidPostWorld.clone().addScaledVector(medAxis, 0.14).addScaledVector(postAxis, 0.18),
-    soleusDistPostWorld.clone().addScaledVector(medAxis, 0.16).addScaledVector(postAxis, 0.08),
-    calcanealTubMedWorld.clone().addScaledVector(medAxis, 0.07),
+    soleusMidPostWorld.clone().addScaledVector(medAxis, 0.15).addScaledVector(postAxis, 0.17),
+    ptAtArc(tricepsCurve, Math.max(0.4, L_triceps - 0.90), L_triceps).addScaledVector(medAxis, 0.155).addScaledVector(antAxis, 0.02),
+    calcanealTubMedWorld.clone().addScaledVector(medAxis, 0.055),
   ]);
-  updateTubeFromCurve(layers.plantarisTendon, plCurve, 24, 8, () => ({ rx: 0.017, rz: 0.017 }), medAxis);
+  updateTubeFromCurve(layers.plantarisTendon, plCurve, 24, 8, () => ({ rx: 0.013, rz: 0.013 }), medAxis);
 
-  const snCurve = mkCurve([
-    suralProxWorld,
-    soleusMidPostWorld.clone().addScaledVector(medAxis, -0.08).addScaledVector(postAxis, 0.44),
-    suralDistWorld.clone().addScaledVector(postAxis, 0.12),
-    calcanealTubLatWorld.clone().addScaledVector(medAxis, -0.18).addScaledVector(postAxis, 0.04),
-  ]);
-  updateTubeFromCurve(layers.suralNerve, snCurve, 22, 8, () => ({ rx: 0.022, rz: 0.022 }), medAxis);
-
-  // --- 6. Deep Posterior Synergists ---
+  // --- 5. Deep Posterior Synergists ---
   updateTubeFromCurve(layers.tibPostMesh, mkCurve([soleusTibLineWorld.clone().addScaledVector(antAxis, 0.08), soleusDistPostWorld.clone().addScaledVector(medAxis, 0.14).addScaledVector(antAxis, 0.12), calcanealTubMedWorld.clone().addScaledVector(antAxis, 0.34)]), 16, 10, (t) => ({ rx: Math.sin(t * Math.PI) * 0.09 + 0.03, rz: 0.06 }), medAxis);
   updateTubeFromCurve(layers.fhlMesh, mkCurve([soleusFibHeadWorld.clone().addScaledVector(antAxis, 0.08), soleusDistPostWorld.clone().addScaledVector(medAxis, -0.08).addScaledVector(antAxis, 0.12), calcanealTubMedWorld.clone().addScaledVector(antAxis, 0.25)]), 16, 10, (t) => ({ rx: Math.sin(t * Math.PI) * 0.085 + 0.03, rz: 0.055 }), medAxis);
   updateTubeFromCurve(layers.peronealsMesh, mkCurve([soleusFibHeadWorld.clone().addScaledVector(medAxis, -0.12), soleusDistPostWorld.clone().addScaledVector(medAxis, -0.26).addScaledVector(antAxis, 0.04), calcanealTubLatWorld.clone().addScaledVector(medAxis, -0.12).addScaledVector(antAxis, 0.18)]), 16, 10, (t) => ({ rx: Math.sin(t * Math.PI) * 0.08 + 0.03, rz: 0.05 }), medAxis);
 
-  // --- 7. 7 Injury Overlays (4 grades) ---
+  // --- 6. 7 Injury Overlays (4 grades) ---
+  const achWaistPt = ptAtArc(tricepsCurve, Math.max(0.25, L_triceps - 0.55), L_triceps);
   layers.injuryGroup.visible = Boolean(activeInjuryId) && !clinicalActive;
   if (layers.injuryGroup.visible) {
     const gScale = 0.72 + injuryGrade * 0.22;
     let pInj = ptAtArc(mgCurve, s_mgEnd * 0.90, L_mgTot);
-    if (activeInjuryId === 'mgFreeAponeurosis') pInj = ptAtArc(mgCurve, s_mgEnd + 0.18, L_mgTot);
+    if (activeInjuryId === 'mgFreeAponeurosis') pInj = ptAtArc(tricepsCurve, Math.max(0.3, L_triceps - 1.32), L_triceps);
     else if (activeInjuryId === 'soleusCentralTendon') pInj = ctTop.clone().lerp(ctBot, 0.45);
     else if (activeInjuryId === 'soleusMedialLatApo') pInj = ptAtArc(laCurve, 0.45 * laCurve.getLength(), laCurve.getLength());
     else if (activeInjuryId === 'soleusMyofascial') pInj = ptAtArc(solCurve, s_solEnd * 0.55, L_solTot).addScaledVector(postAxis, 0.16);
     else if (activeInjuryId === 'plantarisRupture') pInj = plCurve.getPointAt(0.55);
-    else if (activeInjuryId === 'achillesMtjRupture') pInj = ptAtArc(solCurve, s_solEnd + 0.52, L_solTot);
+    else if (activeInjuryId === 'achillesMtjRupture') pInj = achWaistPt;
 
     layers.injRing.position.copy(pInj);
     layers.injRing.scale.setScalar(gScale);
@@ -445,21 +470,18 @@ export function updateCalfSystem(rig, anchors, state = {}) {
     layers.injCore.visible = activeInjuryId === 'soleusCentralTendon' || injuryGrade >= 3;
   }
 
-  // --- 8. Clinical / Surgical Animations ---
+  // --- 7. Clinical / Surgical Animations ---
   layers.clinicalGroup.visible = clinicalActive;
   if (clinicalActive) {
-    const achMid = ptAtArc(solCurve, s_solEnd + 0.48, L_solTot);
     const isAchilles = clinicalProcedure === 'achillesRepair';
     layers.repairGapHalo.visible = isAchilles;
-    layers.suralShield.visible = isAchilles;
     layers.repairSutures.forEach((sm, idx) => {
       sm.visible = isAchilles && clinicalProgress > 0.22;
-      sm.position.copy(achMid).addScaledVector(medAxis, (idx - 1.5) * 0.055);
+      sm.position.copy(achWaistPt).addScaledVector(medAxis, (idx - 1.5) * 0.048);
       sm.scale.set(1, clamp((clinicalProgress - 0.15) * 1.4, 0.25, 1.0), 1);
     });
-    layers.repairGapHalo.position.copy(achMid);
+    layers.repairGapHalo.position.copy(achWaistPt);
     layers.repairGapHalo.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), postAxis);
-    layers.suralShield.position.copy(snCurve.getPointAt(0.76));
 
     layers.shearUpArrow.visible = !isAchilles && clinicalProgress > 0.35;
     layers.shearDownArrow.visible = !isAchilles && clinicalProgress > 0.35;
@@ -525,7 +547,6 @@ export function createCalfRigPlugin() {
       soleus: true,
       achilles: true,
       plantaris: true,
-      suralNerve: true,
       gsInterface: true,
       synergists: false,
       energyFlow: true,
@@ -549,17 +570,13 @@ export function createCalfRigPlugin() {
       const L = rig.layers;
       reg('mgBelly', [L.mgBelly], [L.mgBelly.material]);
       reg('lgBelly', [L.lgBelly], [L.lgBelly.material]);
-      reg('gastrocAponeurosis', [L.gastrocAponeurosis], [L.gastrocAponeurosis.material]);
       reg('gastrocSoleusInterface', [L.gastrocSoleusInterface], [L.gastrocSoleusInterface.material]);
       reg('soleusBelly', [L.soleusBelly], [L.soleusBelly.material]);
       reg('soleusCentralTendon', [L.soleusCentralTendon], [L.soleusCentralTendon.material]);
       reg('soleusMedialApo', [L.soleusMedialApo], [L.soleusMedialApo.material]);
       reg('soleusLateralApo', [L.soleusLateralApo], [L.soleusLateralApo.material]);
-      reg('achillesMgSubtendon', [L.achillesMgSubtendon], [L.achillesMgSubtendon.material]);
-      reg('achillesLgSubtendon', [L.achillesLgSubtendon], [L.achillesLgSubtendon.material]);
-      reg('achillesSolSubtendon', [L.achillesSolSubtendon], [L.achillesSolSubtendon.material]);
+      reg('achillesTendon', [L.achillesTendon], [L.achillesTendon.material]);
       reg('plantarisTendon', [L.plantarisTendon], [L.plantarisTendon.material]);
-      reg('suralNerve', [L.suralNerve], [L.suralNerve.material]);
       reg('tibialisPosterior', [L.tibPostMesh], [L.tibPostMesh.material]);
       reg('flexorHallucisLongus', [L.fhlMesh], [L.fhlMesh.material]);
       reg('peroneals', [L.peronealsMesh], [L.peronealsMesh.material]);
@@ -584,10 +601,6 @@ export function createCalfRigPlugin() {
       }
       if (key === 'plantaris') {
         L.plantarisGroup.visible = vis;
-        return true;
-      }
-      if (key === 'suralNerve') {
-        L.suralGroup.visible = vis;
         return true;
       }
       if (key === 'gsInterface') {
