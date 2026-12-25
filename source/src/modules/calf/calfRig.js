@@ -98,12 +98,12 @@ function smooth01(t) {
   return c * c * (3 - 2 * c);
 }
 
-function updateUnifiedAchillesMesh(mesh, curve, s0, s1, totalLen, segU, segV, axisRef) {
+function updateUnifiedAchillesMesh(mesh, curve, s0, s1, totalLen, segU, segV, axisRef, uStart = 0, uEnd = 1) {
   const frames = computeCurveFramesArc(curve, s0, s1, totalLen, segU, axisRef);
   const pos = mesh.geometry.attributes.position;
   for (let i = 0; i <= segU; i++) {
     const f = frames[i];
-    const u = i / segU; // 0 = proximal broad aponeurotic fan, 1 = flared calcaneal enthesis
+    const u = lerp(uStart, uEnd, i / segU); // 0 = proximal broad aponeurotic fan, 1 = flared calcaneal enthesis
     let rx;
     let rz;
     let cupAnt = 0;
@@ -194,7 +194,14 @@ export function buildCalfSystem(mats) {
   const achillesGroup = new THREE.Group();
   const achillesTendon = new THREE.Mesh(createGridBufferGeometry(40, 20, true), mats.achillesUnified.clone());
   tagAnatomy(achillesTendon, 'achillesTendon');
-  achillesGroup.add(achillesTendon);
+  // Split rupture stumps (identical cross-section profile) shown in G3/G4 rupture & surgical Krackow repair!
+  const achillesProxStump = new THREE.Mesh(createGridBufferGeometry(22, 20, true), mats.achillesUnified.clone());
+  tagAnatomy(achillesProxStump, 'achillesTendon');
+  achillesProxStump.visible = false;
+  const achillesDistStump = new THREE.Mesh(createGridBufferGeometry(16, 20, true), mats.achillesUnified.clone());
+  tagAnatomy(achillesDistStump, 'achillesTendon');
+  achillesDistStump.visible = false;
+  achillesGroup.add(achillesTendon, achillesProxStump, achillesDistStump);
   root.add(achillesGroup);
 
   // 4. Plantaris Tendon (subtle ivory cord along medial Achilles border)
@@ -224,19 +231,41 @@ export function buildCalfSystem(mats) {
   injuryGroup.add(injRing, injFluid, injCore);
   root.add(injuryGroup);
 
-  // 7. Clinical / Surgical Sequences (Achilles Repair & Tennis Leg Dynamic US)
+  // 7. Clinical / Surgical Sequences (True 4-Strand Krackow Locking-Loop Repair + Epitendinous + Paratenon & Tennis Leg US)
   const clinicalGroup = new THREE.Group();
   clinicalGroup.visible = false;
-  const repairSutures = [];
-  for (let i = 0; i < 4; i++) {
-    const sMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.56, 8), mats.aclStrip.clone());
-    repairSutures.push(sMesh);
-    clinicalGroup.add(sMesh);
+  const sutureBlueMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.35, roughness: 0.32, metalness: 0.1 });
+  const sutureGreenMat = new THREE.MeshStandardMaterial({ color: 0x10b981, emissive: 0x047857, emissiveIntensity: 0.35, roughness: 0.32, metalness: 0.1 });
+  const epiMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, emissive: 0x475569, emissiveIntensity: 0.18, roughness: 0.36 });
+  const paratenonMat = new THREE.MeshPhysicalMaterial({ color: 0xcbd5e1, emissive: 0x1e293b, emissiveIntensity: 0.12, roughness: 0.42, transparent: true, opacity: 0.34, depthWrite: false, side: THREE.DoubleSide });
+  const hematomaMat = new THREE.MeshStandardMaterial({ color: 0x7f1d1d, emissive: 0x450a0a, emissiveIntensity: 0.32, roughness: 0.38, transparent: true, opacity: 0.72, depthWrite: false });
+  const tuftMat = new THREE.MeshStandardMaterial({ color: 0xf5d0c5, emissive: 0x4c0519, emissiveIntensity: 0.12, roughness: 0.55 });
+
+  const krackowProxMed = new THREE.Mesh(createGridBufferGeometry(36, 6, true), sutureBlueMat);
+  const krackowProxLat = new THREE.Mesh(createGridBufferGeometry(36, 6, true), sutureGreenMat);
+  const krackowDistMed = new THREE.Mesh(createGridBufferGeometry(32, 6, true), sutureBlueMat);
+  const krackowDistLat = new THREE.Mesh(createGridBufferGeometry(32, 6, true), sutureGreenMat);
+  const sutureBridgeMed = new THREE.Mesh(createGridBufferGeometry(12, 6, true), sutureBlueMat);
+  const sutureBridgeLat = new THREE.Mesh(createGridBufferGeometry(12, 6, true), sutureGreenMat);
+  const epitendinousCollar = new THREE.Mesh(new THREE.TorusGeometry(0.092, 0.011, 8, 28), epiMat);
+  const sutureKnotMed = new THREE.Mesh(new THREE.SphereGeometry(0.022, 10, 8), sutureBlueMat);
+  const sutureKnotLat = new THREE.Mesh(new THREE.SphereGeometry(0.022, 10, 8), sutureGreenMat);
+  const paratenonFlapMed = new THREE.Mesh(createGridBufferGeometry(14, 8, true), paratenonMat);
+  const paratenonFlapLat = new THREE.Mesh(createGridBufferGeometry(14, 8, true), paratenonMat);
+  const ruptureHematoma = new THREE.Mesh(new THREE.SphereGeometry(0.115, 16, 12), hematomaMat);
+  const mopEndTufts = [];
+  for (let i = 0; i < 8; i++) {
+    const tuft = new THREE.Mesh(new THREE.ConeGeometry(0.016, 0.13, 6), tuftMat);
+    mopEndTufts.push(tuft);
+    clinicalGroup.add(tuft);
   }
-  const repairGapHalo = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.025, 10, 24), mats.injuryTear.clone());
   const shearUpArrow = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.22, 10), new THREE.MeshBasicMaterial({ color: 0xf43f5e }));
   const shearDownArrow = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.22, 10), new THREE.MeshBasicMaterial({ color: 0x22d3ee }));
-  clinicalGroup.add(repairGapHalo, shearUpArrow, shearDownArrow);
+  clinicalGroup.add(
+    krackowProxMed, krackowProxLat, krackowDistMed, krackowDistLat,
+    sutureBridgeMed, sutureBridgeLat, epitendinousCollar, sutureKnotMed, sutureKnotLat,
+    paratenonFlapMed, paratenonFlapLat, ruptureHematoma, shearUpArrow, shearDownArrow
+  );
   root.add(clinicalGroup);
 
   // 8. Energy Flow Chevrons & Axial Cross-Section Ring
@@ -273,6 +302,8 @@ export function buildCalfSystem(mats) {
       soleusLateralApo,
       achillesGroup,
       achillesTendon,
+      achillesProxStump,
+      achillesDistStump,
       plantarisGroup,
       plantarisTendon,
       synergists: synergistGroup,
@@ -284,8 +315,19 @@ export function buildCalfSystem(mats) {
       injFluid,
       injCore,
       clinicalGroup,
-      repairSutures,
-      repairGapHalo,
+      krackowProxMed,
+      krackowProxLat,
+      krackowDistMed,
+      krackowDistLat,
+      sutureBridgeMed,
+      sutureBridgeLat,
+      epitendinousCollar,
+      sutureKnotMed,
+      sutureKnotLat,
+      paratenonFlapMed,
+      paratenonFlapLat,
+      ruptureHematoma,
+      mopEndTufts,
       shearUpArrow,
       shearDownArrow,
       energyGroup,
@@ -446,9 +488,41 @@ export function updateCalfSystem(rig, anchors, state = {}) {
   updateTubeFromCurve(layers.fhlMesh, mkCurve([soleusFibHeadWorld.clone().addScaledVector(antAxis, 0.08), soleusDistPostWorld.clone().addScaledVector(medAxis, -0.08).addScaledVector(antAxis, 0.12), calcanealTubMedWorld.clone().addScaledVector(antAxis, 0.25)]), 16, 10, (t) => ({ rx: Math.sin(t * Math.PI) * 0.085 + 0.03, rz: 0.055 }), medAxis);
   updateTubeFromCurve(layers.peronealsMesh, mkCurve([soleusFibHeadWorld.clone().addScaledVector(medAxis, -0.12), soleusDistPostWorld.clone().addScaledVector(medAxis, -0.26).addScaledVector(antAxis, 0.04), calcanealTubLatWorld.clone().addScaledVector(medAxis, -0.12).addScaledVector(antAxis, 0.18)]), 16, 10, (t) => ({ rx: Math.sin(t * Math.PI) * 0.08 + 0.03, rz: 0.05 }), medAxis);
 
-  // --- 6. 7 Injury Overlays (4 grades) ---
+  // --- 6. 7 Injury Overlays & TRUE 3D Rupture Split ---
   const achWaistPt = ptAtArc(tricepsCurve, Math.max(0.25, L_triceps - 0.55), L_triceps);
-  layers.injuryGroup.visible = Boolean(activeInjuryId) && !clinicalActive;
+  const isRepairMode = clinicalActive && clinicalProcedure === 'achillesRepair';
+  const isRuptureInjury = !clinicalActive && activeInjuryId === 'achillesMtjRupture' && injuryGrade >= 3;
+  const showSplitAchilles = isRepairMode || isRuptureInjury;
+
+  // Dynamic gap distance: open in Step 1/2 & G3/G4 rupture, smoothly closing to 0 in Step 3!
+  let ruptureGap = 0;
+  if (isRuptureInjury) {
+    ruptureGap = injuryGrade === 4 ? 0.34 : 0.20;
+  } else if (isRepairMode) {
+    if (clinicalProgress < 0.55) ruptureGap = 0.34;
+    else if (clinicalProgress < 0.82) ruptureGap = lerp(0.34, 0.0, smooth01((clinicalProgress - 0.55) / 0.27));
+    else ruptureGap = 0.0;
+  }
+
+  // Hide intact unified Achilles and display contoured split proximal & distal stumps!
+  const sTearRatio = 0.66;
+  const sTearMid = lerp(sAchStart, L_triceps, sTearRatio);
+  const sProxEnd = Math.max(sAchStart + 0.35, sTearMid - ruptureGap * 0.65);
+  const sDistStart = Math.min(L_triceps - 0.25, sTearMid + ruptureGap * 0.35);
+  layers.achillesTendon.visible = !showSplitAchilles;
+  layers.achillesProxStump.visible = showSplitAchilles;
+  layers.achillesDistStump.visible = showSplitAchilles;
+
+  if (showSplitAchilles) {
+    updateUnifiedAchillesMesh(layers.achillesProxStump, tricepsCurve, sAchStart, sProxEnd, L_triceps, 22, 20, medAxis, 0, sTearRatio);
+    updateUnifiedAchillesMesh(layers.achillesDistStump, tricepsCurve, sDistStart, L_triceps, L_triceps, 16, 20, medAxis, sTearRatio, 1.0);
+  }
+
+  const pProxFace = ptAtArc(tricepsCurve, sProxEnd, L_triceps);
+  const pDistFace = ptAtArc(tricepsCurve, sDistStart, L_triceps);
+  const pGapMid = pProxFace.clone().lerp(pDistFace, 0.5);
+
+  layers.injuryGroup.visible = Boolean(activeInjuryId) && !clinicalActive && !isRuptureInjury;
   if (layers.injuryGroup.visible) {
     const gScale = 0.72 + injuryGrade * 0.22;
     let pInj = ptAtArc(mgCurve, s_mgEnd * 0.90, L_mgTot);
@@ -470,21 +544,118 @@ export function updateCalfSystem(rig, anchors, state = {}) {
     layers.injCore.visible = activeInjuryId === 'soleusCentralTendon' || injuryGrade >= 3;
   }
 
-  // --- 7. Clinical / Surgical Animations ---
-  layers.clinicalGroup.visible = clinicalActive;
-  if (clinicalActive) {
-    const isAchilles = clinicalProcedure === 'achillesRepair';
-    layers.repairGapHalo.visible = isAchilles;
-    layers.repairSutures.forEach((sm, idx) => {
-      sm.visible = isAchilles && clinicalProgress > 0.22;
-      sm.position.copy(achWaistPt).addScaledVector(medAxis, (idx - 1.5) * 0.048);
-      sm.scale.set(1, clamp((clinicalProgress - 0.15) * 1.4, 0.25, 1.0), 1);
-    });
-    layers.repairGapHalo.position.copy(achWaistPt);
-    layers.repairGapHalo.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), postAxis);
+  // --- 7. Clinical / Surgical Animations (True 4-Strand Krackow Locking-Loop Repair + Paratenon) ---
+  layers.clinicalGroup.visible = clinicalActive || isRuptureInjury;
+  const fTear = frameAtArc(tricepsCurve, sTearMid, L_triceps, medAxis);
+  const upDir = fTear.tangent.clone().negate(); // points proximally upward along Achilles
+  const downDir = fTear.tangent.clone();        // points distally toward calcaneus
 
-    layers.shearUpArrow.visible = !isAchilles && clinicalProgress > 0.35;
-    layers.shearDownArrow.visible = !isAchilles && clinicalProgress > 0.35;
+  // Mop-end frayed collagen tufts & rupture hematoma (shown during open gap!)
+  const showOpenGapDetails = showSplitAchilles && ruptureGap > 0.04;
+  layers.ruptureHematoma.visible = showOpenGapDetails && (isRuptureInjury || clinicalProgress < 0.30);
+  if (layers.ruptureHematoma.visible) {
+    layers.ruptureHematoma.position.copy(pGapMid);
+    layers.ruptureHematoma.scale.set(1.05, Math.max(0.35, ruptureGap * 3.0), 0.72);
+  }
+  layers.mopEndTufts.forEach((tuft, i) => {
+    tuft.visible = showOpenGapDetails;
+    if (!showOpenGapDetails) return;
+    const isProx = i < 4;
+    const idx = i % 4;
+    const offM = (idx - 1.5) * 0.044;
+    const offP = ((idx % 2 === 0 ? 1 : -1) * 0.028);
+    const base = (isProx ? pProxFace : pDistFace).clone().addScaledVector(medAxis, offM).addScaledVector(postAxis, offP);
+    const dir = isProx ? downDir : upDir;
+    const lenScale = clamp(ruptureGap / 0.30, 0.25, 1.0);
+    tuft.position.copy(base).addScaledVector(dir, 0.05 * lenScale);
+    tuft.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+    tuft.scale.set(1, lenScale, 1);
+  });
+
+  // Helper: weave real Krackow locking loops along stump side border + exit toward tear face
+  const buildKrackowPoints = (facePt, axisAlong, sideSign, spanLen, drawFrac, segCount) => {
+    const rawPts = [];
+    const loops = 4;
+    rawPts.push(facePt.clone().addScaledVector(medAxis, sideSign * 0.042).addScaledVector(postAxis, 0.068));
+    for (let k = 0; k < loops; k++) {
+      const f0 = (k + 0.15) / loops;
+      const f1 = (k + 0.58) / loops;
+      const f2 = (k + 0.85) / loops;
+      // Outer locking loop biting tendon border then crossing posteriorly
+      rawPts.push(facePt.clone().addScaledVector(axisAlong, spanLen * f0).addScaledVector(medAxis, sideSign * 0.098).addScaledVector(postAxis, 0.070));
+      rawPts.push(facePt.clone().addScaledVector(axisAlong, spanLen * f1).addScaledVector(medAxis, sideSign * 0.098).addScaledVector(postAxis, -0.025));
+      rawPts.push(facePt.clone().addScaledVector(axisAlong, spanLen * f2).addScaledVector(medAxis, sideSign * 0.055).addScaledVector(postAxis, 0.072));
+    }
+    rawPts.push(facePt.clone().addScaledVector(axisAlong, spanLen).addScaledVector(medAxis, sideSign * 0.045).addScaledVector(postAxis, 0.070));
+    const fullC = mkCurve(rawPts);
+    const keepCount = Math.max(2, Math.round(rawPts.length * clamp(drawFrac, 0.08, 1)));
+    const subPts = [];
+    for (let i = 0; i <= keepCount; i++) {
+      subPts.push(fullC.getPointAt((i / keepCount) * clamp(drawFrac, 0.08, 1)));
+    }
+    return { curve: mkCurve(subPts), segCount };
+  };
+
+  const showSutures = isRepairMode && clinicalProgress > 0.22;
+  const sutureDraw = clamp((clinicalProgress - 0.22) / 0.32, 0.05, 1.0);
+  [layers.krackowProxMed, layers.krackowProxLat, layers.krackowDistMed, layers.krackowDistLat].forEach((m) => { m.visible = showSutures; });
+  layers.sutureBridgeMed.visible = showSutures && clinicalProgress > 0.45;
+  layers.sutureBridgeLat.visible = showSutures && clinicalProgress > 0.45;
+  layers.sutureKnotMed.visible = isRepairMode && clinicalProgress > 0.72;
+  layers.sutureKnotLat.visible = isRepairMode && clinicalProgress > 0.72;
+  layers.epitendinousCollar.visible = isRepairMode && clinicalProgress > 0.66;
+
+  if (showSutures) {
+    const kPM = buildKrackowPoints(pProxFace, upDir, 1, 0.42, sutureDraw, 36);
+    const kPL = buildKrackowPoints(pProxFace, upDir, -1, 0.42, sutureDraw, 36);
+    const kDM = buildKrackowPoints(pDistFace, downDir, 1, 0.30, sutureDraw, 32);
+    const kDL = buildKrackowPoints(pDistFace, downDir, -1, 0.30, sutureDraw, 32);
+    updateTubeFromCurve(layers.krackowProxMed, kPM.curve, 36, 6, () => ({ rx: 0.011, rz: 0.011 }), medAxis);
+    updateTubeFromCurve(layers.krackowProxLat, kPL.curve, 36, 6, () => ({ rx: 0.011, rz: 0.011 }), medAxis);
+    updateTubeFromCurve(layers.krackowDistMed, kDM.curve, 32, 6, () => ({ rx: 0.011, rz: 0.011 }), medAxis);
+    updateTubeFromCurve(layers.krackowDistLat, kDL.curve, 32, 6, () => ({ rx: 0.011, rz: 0.011 }), medAxis);
+
+    if (layers.sutureBridgeMed.visible) {
+      const bmStart = pProxFace.clone().addScaledVector(medAxis, 0.042).addScaledVector(postAxis, 0.072);
+      const bmEnd = pDistFace.clone().addScaledVector(medAxis, 0.042).addScaledVector(postAxis, 0.072);
+      updateTubeFromCurve(layers.sutureBridgeMed, mkCurve([bmStart, bmStart.clone().lerp(bmEnd, 0.5).addScaledVector(postAxis, 0.012), bmEnd]), 12, 6, () => ({ rx: 0.012, rz: 0.012 }), medAxis);
+      const blStart = pProxFace.clone().addScaledVector(medAxis, -0.042).addScaledVector(postAxis, 0.072);
+      const blEnd = pDistFace.clone().addScaledVector(medAxis, -0.042).addScaledVector(postAxis, 0.072);
+      updateTubeFromCurve(layers.sutureBridgeLat, mkCurve([blStart, blStart.clone().lerp(blEnd, 0.5).addScaledVector(postAxis, 0.012), blEnd]), 12, 6, () => ({ rx: 0.012, rz: 0.012 }), medAxis);
+      layers.sutureKnotMed.position.copy(bmStart.clone().lerp(bmEnd, 0.5).addScaledVector(postAxis, 0.022));
+      layers.sutureKnotLat.position.copy(blStart.clone().lerp(blEnd, 0.5).addScaledVector(postAxis, 0.022));
+    }
+
+    if (layers.epitendinousCollar.visible) {
+      layers.epitendinousCollar.position.copy(pGapMid);
+      layers.epitendinousCollar.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), downDir);
+      layers.epitendinousCollar.scale.set(1.08, 0.84, 1.0);
+    }
+  }
+
+  // Paratenon flaps: parted wide during Steps 1-3, closed smoothly over repaired Achilles in Step 4!
+  const showParatenon = isRepairMode;
+  layers.paratenonFlapMed.visible = showParatenon;
+  layers.paratenonFlapLat.visible = showParatenon;
+  if (showParatenon) {
+    const closeFrac = smooth01((clinicalProgress - 0.78) / 0.20);
+    const openOff = lerp(0.18, 0.032, closeFrac);
+    const postCurve = lerp(0.02, 0.085, closeFrac);
+    const pBot = pDistFace.clone().addScaledVector(downDir, 0.28);
+    const pTop = pProxFace.clone().addScaledVector(upDir, 0.34);
+    const mkFlap = (side) => mkCurve([
+      pTop.clone().addScaledVector(medAxis, side * openOff).addScaledVector(postAxis, postCurve),
+      pGapMid.clone().addScaledVector(medAxis, side * (openOff * 1.1)).addScaledVector(postAxis, postCurve + 0.01),
+      pBot.clone().addScaledVector(medAxis, side * openOff).addScaledVector(postAxis, postCurve),
+    ]);
+    updateTubeFromCurve(layers.paratenonFlapMed, mkFlap(1), 14, 8, () => ({ rx: lerp(0.025, 0.072, closeFrac), rz: 0.012 }), medAxis);
+    updateTubeFromCurve(layers.paratenonFlapLat, mkFlap(-1), 14, 8, () => ({ rx: lerp(0.025, 0.072, closeFrac), rz: 0.012 }), medAxis);
+  }
+
+  const isTennisUs = clinicalActive && clinicalProcedure === 'tennisLegUs';
+  layers.shearUpArrow.visible = isTennisUs && clinicalProgress > 0.35;
+  layers.shearDownArrow.visible = isTennisUs && clinicalProgress > 0.35;
+  if (layers.shearUpArrow.visible) {
     const osc = Math.sin(animTimeSec * 4.5) * 0.14;
     const usMid = soleusDistPostWorld.clone().addScaledVector(postAxis, 0.24);
     layers.shearUpArrow.position.copy(usMid).addScaledVector(medAxis, 0.12).add(new THREE.Vector3(0, osc, 0));
@@ -531,6 +702,11 @@ export function setCalfMuscleOpacity(viewer, mgOp, solOp) {
     L.soleusBelly.material.transparent = o < 0.99;
     L.soleusBelly.material.depthWrite = o > 0.80;
     L.soleusBelly.visible = o > 0.02;
+    // Polish: hide intramuscular CT/MA/LA in solid gross-anatomy mode so no tan tip peeks out of distal soleus notch
+    const showIntramuscular = o <= 0.85;
+    [L.soleusCentralTendon, L.soleusMedialApo, L.soleusLateralApo].forEach((m) => {
+      if (m) m.visible = showIntramuscular;
+    });
   }
 }
 

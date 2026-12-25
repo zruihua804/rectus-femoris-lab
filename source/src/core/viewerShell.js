@@ -158,6 +158,7 @@ export class LowerLimbViewer {
     // Optional articulated foot/calcaneus skeleton (shown only when activePlugin.showAnkleSkeleton === true)
     this.footBuilt = buildFootAndCalcaneus(this.materials);
     this.ankleGroup = this.footBuilt.group;
+    this.toesGroup = this.footBuilt.toesGroup;
     this.ankleGroup.position.set(0.02, -3.68, -0.02);
     this.ankleGroup.visible = false;
     this.tibiaGroup.add(this.ankleGroup);
@@ -236,8 +237,8 @@ export class LowerLimbViewer {
       calcanealTubMed: this._makeProbe(this.ankleGroup, 0.12, -0.26, -0.48),
       calcanealTubLat: this._makeProbe(this.ankleGroup, -0.10, -0.29, -0.52),
       forefootPlantar: this._makeProbe(this.ankleGroup, 0.02, -0.455, 0.78),
-      forefootBall: this._makeProbe(this.ankleGroup, 0.02, -0.455, 0.55),
-      forefootToeTip: this._makeProbe(this.ankleGroup, 0.02, -0.455, 1.03),
+      forefootBall: this._makeProbe(this.ankleGroup, 0.02, -0.455, 0.56),
+      forefootToeTip: this._makeProbe(this.toesGroup || this.ankleGroup, 0.0, -0.055, 0.46),
     };
 
     this.rehabPosture = buildWholeBodyPostureLayer(this.materials);
@@ -626,6 +627,17 @@ export class LowerLimbViewer {
       // Positive ankleDeg = Dorsiflexion (toes UP, calcaneus DOWN -> calf stretch)
       this.ankleGroup.rotation.x = -(this.state.pose.ankleDeg || 0) * DEG2RAD;
     }
+    if (this.toesGroup) {
+      if (this.state.poseExtra.pinForefootToStep || this.state.poseExtra.pinSeatedCalf) {
+        const footWorldPitchRad =
+          (bodyLeanDeg - hipFlexDeg + kneeFlexDeg - (this.state.pose.ankleDeg || 0)) * DEG2RAD;
+        // Counter-rotate toes at the MTP hinge so forefoot stays FLAT on the stationary step/block during plantarflexion!
+        this.toesGroup.rotation.x =
+          footWorldPitchRad > 0 ? Math.max(-0.92, -footWorldPitchRad) : Math.min(0.18, -footWorldPitchRad * 0.25);
+      } else {
+        this.toesGroup.rotation.x = 0;
+      }
+    }
 
     const rp = this.rehabPosture;
     if (rp) {
@@ -762,14 +774,16 @@ export class LowerLimbViewer {
       this.limbPoseRoot.position.y += (this.state.poseExtra.stepTopY ?? -7.44) - lowestFrontY;
       this.limbPoseRoot.position.z += (this.state.poseExtra.stepEdgeZ ?? 0.68) - ballW.z;
     } else if (this.state.poseExtra.pinSeatedCalf && rp) {
+      // Pelvis stays firmly seated; foot block stays IMMOVABLE vertically at y = -4.81 (top -4.57)!
       this.limbPoseRoot.position.set(0, 0.0, 0.0);
       rp.leftFootPivot.rotation.x = -(this.state.pose.ankleDeg || 0) * DEG2RAD;
-      if (this.ankleProbes && rp.seatedCalfStep) {
+      if (rp.seatedCalfStep) {
+        rp.seatedCalfStep.position.set(1.02, -4.81, this.state.poseExtra.stationaryBlockZ ?? 4.92);
+      }
+      if (rp.seatedKneeLoadPad) {
         this.limbPoseRoot.updateMatrixWorld(true);
-        const ballW = this.ankleProbes.forefootBall.getWorldPosition(new THREE.Vector3());
-        const toeW = this.ankleProbes.forefootToeTip.getWorldPosition(new THREE.Vector3());
-        const lowestFrontY = Math.min(ballW.y, toeW.y);
-        rp.seatedCalfStep.position.set(1.02, lowestFrontY - 0.24, ballW.z + 0.48);
+        const kneeW = this.tibiaGroup.getWorldPosition(new THREE.Vector3());
+        rp.seatedKneeLoadPad.position.set(1.02, kneeW.y + 0.36, kneeW.z - 0.28);
       }
     } else if (this.state.poseExtra.pinHeelOnBridgeBox && rp) {
       this.limbPoseRoot.updateMatrixWorld(true);

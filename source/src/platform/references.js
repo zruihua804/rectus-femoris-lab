@@ -1,7 +1,7 @@
 /**
  * platform/references.js
  * Unified primary medical literature registry merging Rectus Femoris (39),
- * Hamstring (31), and Calf / Triceps Surae (22) verified references with module provenance tagging.
+ * Hamstring (31), and Calf / Triceps Surae (28) verified references with module provenance tagging.
  */
 import { REFERENCES as RF_REFERENCES } from '../modules/rectusFemoris/rfClinicalData.js';
 import { HAM_REFERENCES } from '../modules/hamstring/hamClinicalData.js';

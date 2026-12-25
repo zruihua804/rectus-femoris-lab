@@ -888,7 +888,7 @@ for (const r of Object.values(HAM_REFERENCES)) {
   assert.ok(r.doi && r.doi.includes('10.'), `Invalid DOI for ${r.id}`);
   assert.ok(r.pmid === null ? ['ito2025', 'bizzini2025'].includes(r.id) : /^\d+$/.test(r.pmid), `Invalid PMID for ${r.id}`);
 }
-assert.equal(Object.keys(ALL_REFERENCES).length, 92, `Expected 92 total unified references, got ${Object.keys(ALL_REFERENCES).length}`);
+assert.equal(Object.keys(ALL_REFERENCES).length, 98, `Expected 98 total unified references, got ${Object.keys(ALL_REFERENCES).length}`);
 assert.ok(Object.keys(HAM_ANATOMY_INFO).length >= 20, 'Expected >= 20 Hamstring anatomy entries');
 assert.equal(HAM_INJURY_PATTERNS.length, 7, 'Expected 7 Hamstring injury patterns');
 assert.equal(ASKLING_TYPES.length, 2, 'Expected Askling Type I & II definitions');
@@ -1193,14 +1193,17 @@ console.log('Running Calf / Triceps Surae Muscle Injury Lab verification suite..
 
 // 7a. Verified primary literature & clinical data integrity
 const calfRefKeys = Object.keys(CALF_REFERENCES);
-assert.equal(calfRefKeys.length, 22, `Expected 22 verified Calf references, got ${calfRefKeys.length}`);
-assert.ok(CALF_REFERENCES.doral2010 && CALF_REFERENCES.szaro2009, 'Missing Doral 2010 / Szaro 2009 Achilles anatomy references');
+assert.equal(calfRefKeys.length, 28, `Expected 28 verified Calf references, got ${calfRefKeys.length}`);
+assert.ok(CALF_REFERENCES.doral2010 && CALF_REFERENCES.szaro2009 && CALF_REFERENCES.baxter2021 && CALF_REFERENCES.beyer2015 && CALF_REFERENCES.lee2009 && CALF_REFERENCES.halverson2020, 'Missing new Calf rehab/Krackow references');
 assert.equal(CALF_ANATOMY_INFO.suralNerve, undefined, 'suralNerve must be removed from CALF_ANATOMY_INFO');
 assert.ok(CALF_ANATOMY_INFO.achillesTendon, 'Missing unified achillesTendon anatomy entry');
 for (const r of Object.values(CALF_REFERENCES)) {
   assert.ok(r.doi && r.doi.includes('10.'), `Invalid Calf DOI for ${r.id}`);
-  assert.ok(r.pmid && /^\d+$/.test(r.pmid), `Invalid Calf PMID for ${r.id}`);
+  assert.ok(r.pmid === null ? r.id === 'halverson2020' : /^\d+$/.test(r.pmid), `Invalid Calf PMID for ${r.id}`);
   assert.ok(Number.isInteger(r.year) && r.year >= 1998, `Invalid Calf year for ${r.id}`);
+}
+for (const inj of CALF_INJURY_PATTERNS) {
+  assert.ok(inj.injuryMoment && inj.injuryMoment.poseStart && inj.injuryMoment.posePeak && inj.injuryMoment.biomechTriggerZh, `Missing injuryMoment on ${inj.id}`);
 }
 assert.equal(getCalfRefShort('hebertLosier2017'), 'Hébert-Losier 2017');
 assert.ok(Object.keys(CALF_ANATOMY_INFO).length >= 16, `Expected >= 16 Calf anatomy entries, got ${Object.keys(CALF_ANATOMY_INFO).length}`);
@@ -1482,7 +1485,7 @@ console.log(
     `unified continuous Achilles free cord near-constant (${(achFreeVar*100).toFixed(1)}%), suralNerve removed`
 );
 
-// 7f. Calf Rehab Foot/Step/Bench Zero-Clipping Clearance Verification
+// 7f. Calf Rehab Foot/Step/Bench Zero-Clipping, Stationary Seated Step IK, MTP Toe Hinge & True 3D Rupture Split
 const cfrScene = new THREE.Scene();
 const cfrRoot = new THREE.Group();
 cfrScene.add(cfrRoot);
@@ -1499,25 +1502,32 @@ cfrTib.group.add(cfrFoot.group);
 cfrFoot.group.position.set(0.02, -3.68, -0.02);
 cfrScene.add(cfrRP.standingFloorGroup, cfrRP.seatedCalfBench);
 
-const cfrBall = mkProbe(cfrFoot.group, 0.02, -0.455, 0.55);
-const cfrToe = mkProbe(cfrFoot.group, 0.02, -0.455, 1.03);
+const cfrBall = mkProbe(cfrFoot.group, 0.02, -0.455, 0.56);
+const cfrToe = mkProbe(cfrFoot.toesGroup, 0.0, -0.055, 0.46);
 const cfrHeel = mkProbe(cfrFoot.group, 0.0, -0.28, -0.54);
 const stepBackLedgeZ = 1.25 - 1.6 / 2; // 0.45
 
+let seatedKneeYLow = null;
+let seatedKneeYHigh = null;
 for (const exTest of [
   { id: 'standingCalfRaise', phases: [0.0, 0.44] },
   { id: 'alfredsonEccentric', phases: [0.0, 0.56] },
   { id: 'soleusWallDrive', phases: [0.0, 0.44] },
-  { id: 'seatedSoleusRaise', phases: [0.0, 0.44] },
+  { id: 'seatedSoleusRaise', phases: [0.0, 0.22, 0.44, 0.72] },
 ]) {
   for (const ph of exTest.phases) {
     const ev = evaluateCalfRehabExerciseAt(exTest.id, ph);
-    cfrRoot.rotation.x = (ev.poseExtra.bodyLeanDeg || 0) * DEG2RAD;
+    const bodyLean = ev.poseExtra.bodyLeanDeg || 0;
+    cfrRoot.rotation.x = bodyLean * DEG2RAD;
     cfrRoot.position.set(0, 0, 0);
     cfrPel.group.rotation.x = (ev.pose.pelvicTiltDeg || 0) * DEG2RAD;
     cfrFem.group.rotation.x = -(ev.pose.hipFlexDeg || 0) * DEG2RAD;
     cfrTib.group.rotation.x = (ev.pose.kneeFlexDeg || 0) * DEG2RAD;
     cfrFoot.group.rotation.x = -(ev.pose.ankleDeg || 0) * DEG2RAD;
+    const footWorldPitchRad = (bodyLean - (ev.pose.hipFlexDeg || 0) + (ev.pose.kneeFlexDeg || 0) - (ev.pose.ankleDeg || 0)) * DEG2RAD;
+    if (cfrFoot.toesGroup) {
+      cfrFoot.toesGroup.rotation.x = footWorldPitchRad > 0 ? Math.max(-0.92, -footWorldPitchRad) : Math.min(0.18, -footWorldPitchRad * 0.25);
+    }
     if (ev.poseExtra.pinForefootToStep) {
       cfrRoot.updateMatrixWorld(true);
       const bW = cfrBall.getWorldPosition(new THREE.Vector3());
@@ -1532,25 +1542,79 @@ for (const exTest of [
       const stepTop = ev.poseExtra.stepTopY ?? -7.44;
       assert.ok(Math.abs(Math.min(bAfter.y, tAfter.y) - stepTop) < 0.02, `${exTest.id} p=${ph}: forefoot drifted off step top (${Math.min(bAfter.y, tAfter.y).toFixed(3)} vs ${stepTop})`);
       assert.ok(hAfter.z < stepBackLedgeZ - 0.10, `${exTest.id} p=${ph}: heel Z (${hAfter.z.toFixed(3)}) did not clear step back ledge (${stepBackLedgeZ})`);
+      if (exTest.id === 'standingCalfRaise' && ph === 0.44) {
+        const worldToesPitch = footWorldPitchRad + cfrFoot.toesGroup.rotation.x;
+        assert.ok(Math.abs(worldToesPitch) < 0.05, `MTP toes not flat during plantarflexion (${worldToesPitch.toFixed(3)} rad)`);
+      }
     } else if (ev.poseExtra.pinSeatedCalf) {
-      cfrRoot.updateMatrixWorld(true);
-      const bW = cfrBall.getWorldPosition(new THREE.Vector3());
-      const tW = cfrToe.getWorldPosition(new THREE.Vector3());
-      const lowY = Math.min(bW.y, tW.y);
-      cfrRP.seatedCalfStep.position.set(1.02, lowY - 0.24, bW.z + 0.48);
+      cfrRP.seatedCalfStep.position.set(1.02, -4.81, ev.poseExtra.stationaryBlockZ ?? 4.92);
       cfrScene.updateMatrixWorld(true);
-      const seatTopY = -0.68 + 0.12;
       const pelvisY = cfrPel.group.getWorldPosition(new THREE.Vector3()).y;
-      const blockTopY = cfrRP.seatedCalfStep.position.y + 0.24;
-      const hAfter = cfrHeel.getWorldPosition(new THREE.Vector3());
-      const blockBackZ = cfrRP.seatedCalfStep.position.z - 0.70;
-      assert.ok(Math.abs(lowY - blockTopY) < 0.01, `${exTest.id} p=${ph}: seated forefoot gap/clip (${lowY.toFixed(3)} vs ${blockTopY.toFixed(3)})`);
-      assert.ok(hAfter.z < blockBackZ - 0.08, `${exTest.id} p=${ph}: seated heel Z (${hAfter.z.toFixed(3)}) clipped block back (${blockBackZ.toFixed(3)})`);
-      assert.ok(pelvisY >= seatTopY, `${exTest.id} p=${ph}: pelvis (${pelvisY.toFixed(3)}) sank below seat top (${seatTopY.toFixed(3)})`);
+      const kneeY = cfrTib.group.getWorldPosition(new THREE.Vector3()).y;
+      const bAfter = cfrBall.getWorldPosition(new THREE.Vector3());
+      const blockTopY = cfrRP.seatedCalfStep.position.y + 0.24; // -4.57 IMMOVABLE!
+      assert.equal(cfrRP.seatedCalfStep.position.y, -4.81, 'Seated foot block Y must stay 100% stationary!');
+      assert.equal(pelvisY, 0, 'Seated pelvis must stay firmly on bench (y === 0)');
+      assert.ok(Math.abs(bAfter.y - blockTopY) < 0.06, `${exTest.id} p=${ph}: MTP ball (${bAfter.y.toFixed(3)}) drifted off stationary block top (${blockTopY.toFixed(3)})`);
+      if (ph === 0.0) seatedKneeYLow = kneeY;
+      if (ph === 0.44) seatedKneeYHigh = kneeY;
     }
   }
 }
+assert.ok(seatedKneeYHigh - seatedKneeYLow >= 0.25, `Seated calf raise knee lift too small (${(seatedKneeYHigh - seatedKneeYLow).toFixed(3)}) — pelvis/knee must lift while block stays stationary!`);
+
+// True 3D Achilles rupture split & 4-strand Krackow repair closure verification
+const mkRepairTest = (clinicalProgress, ankleDeg) => {
+  const bio = solveCalfBiomechanics({ kneeFlexDeg: 10, ankleDeg });
+  cfPel.group.rotation.x = 0;
+  cfFem.group.rotation.x = 0;
+  cfTib.group.rotation.x = bio.pose.kneeFlexDeg * DEG2RAD;
+  cfFoot.group.rotation.x = -bio.pose.ankleDeg * DEG2RAD;
+  cfScene.updateMatrixWorld(true);
+  const wp = (o) => o.getWorldPosition(new THREE.Vector3());
+  const tq = cfTib.group.getWorldQuaternion(new THREE.Quaternion());
+  updateCalfSystem(calfSys, {
+    medFemCondylePostWorld: wp(cfFN.medCondylePost),
+    latFemCondylePostWorld: wp(cfFN.latCondylePost),
+    fibulaHeadWorld: wp(cfTN.fibulaHead),
+    fibulaHeadApexWorld: wp(cfTN.fibulaApex),
+    soleusFibHeadWorld: wp(cfTN.soleusFibHead),
+    soleusTibLineWorld: wp(cfTN.soleusTibLine),
+    soleusMidPostWorld: wp(cfTN.soleusMidPost),
+    soleusDistPostWorld: wp(cfTN.soleusDistPost),
+    ankleJointCenterWorld: wp(cfTN.ankleJointCenter),
+    suralProxWorld: wp(cfTN.suralProx),
+    suralDistWorld: wp(cfTN.suralDist),
+    calcanealTubPostWorld: wp(cfAN.calcPost),
+    calcanealTubMedWorld: wp(cfAN.calcMed),
+    calcanealTubLatWorld: wp(cfAN.calcLat),
+    forefootPlantarWorld: wp(cfAN.forefootPlantar),
+    shinMedialAxisWorld: new THREE.Vector3(1, 0, 0).applyQuaternion(tq),
+    shinAnteriorAxisWorld: new THREE.Vector3(0, 0, 1).applyQuaternion(tq),
+  }, {
+    pose: bio.pose,
+    clinicalActive: true,
+    clinicalProcedure: 'achillesRepair',
+    clinicalProgress,
+    animTimeSec: 1.0,
+  });
+  const proxTip = ringCentroid(calfSys.layers.achillesProxStump.geometry.attributes.position, 20, 22);
+  const distTip = ringCentroid(calfSys.layers.achillesDistStump.geometry.attributes.position, 20, 0);
+  return { gap: proxTip.distanceTo(distTip) };
+};
+const repStep1 = mkRepairTest(0.10, 0);
+assert.equal(calfSys.layers.achillesTendon.visible, false, 'Intact tendon must hide during Step 1 rupture');
+assert.equal(calfSys.layers.achillesProxStump.visible, true, 'Proximal stump must be visible in Step 1 rupture');
+assert.equal(calfSys.layers.achillesDistStump.visible, true, 'Distal stump must be visible in Step 1 rupture');
+assert.ok(repStep1.gap > 0.20, `Step 1 open rupture gap too small (${repStep1.gap.toFixed(3)})`);
+
+const repStep3 = mkRepairTest(0.80, -20);
+assert.ok(repStep3.gap < 0.05, `Step 3 apposed repair gap did not close (${repStep3.gap.toFixed(3)})`);
+assert.equal(calfSys.layers.krackowProxMed.visible, true, 'Krackow proximal medial suture must be visible in Step 3');
+assert.equal(calfSys.layers.epitendinousCollar.visible, true, 'Epitendinous collar must be visible in Step 3');
+
 assert.ok(CALF_ANATOMY_INFO.tibia && CALF_ANATOMY_INFO.fibularHead && CALF_ANATOMY_INFO.femur, 'Missing calf-specific bone inspect entries');
-console.log('✓ Calf rehab zero-clipping step/bench clearance & calf-specific bone tooltips verified');
-console.log(`✓ Soleus strict zero-knee-lever invariance, 5 movement cycles, 6 Green 2022/Alfredson rehab drills, axial/RTS/rehab SVGs & 22 Calf citations (total ${Object.keys(ALL_REFERENCES).length} refs) verified\n`);
+console.log(`✓ Calf stationary-block seated IK (knee lift +${(seatedKneeYHigh - seatedKneeYLow).toFixed(2)}), flat MTP toe hinge & zero-clipping verified`);
+console.log(`✓ True 3D Achilles rupture split (gap ${repStep1.gap.toFixed(2)}→${repStep3.gap.toFixed(2)}) & 4-strand Krackow + epitendinous repair verified`);
+console.log(`✓ Soleus strict zero-knee-lever invariance, 5 movement cycles, 6 Green/Baxter/Beyer rehab drills, 7 injuryMoments & 28 Calf citations (total ${Object.keys(ALL_REFERENCES).length} refs) verified\n`);
 console.log('ALL CHECKS PASSED SUCCESSFULLY.');

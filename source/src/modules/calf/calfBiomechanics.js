@@ -9,6 +9,8 @@
  */
 import { clamp, lerp, sampleCycleKeyframes } from '../../core/math.js';
 
+const DEG2RAD = Math.PI / 180;
+
 export const CALF_NEUTRAL_POSE = {
   hipFlexDeg: 0,
   kneeFlexDeg: 5,
@@ -259,16 +261,42 @@ export function evaluateCalfRehabExerciseAt(exerciseId, progress01, opts = {}) {
   const param = opts.paramVal;
 
   if (exerciseId === 'seatedSoleusRaise') {
-    const kneeDeg = param ?? 88;
+    const targetKneeDeg = clamp(param ?? 88, 40, 96);
     const kf = [
-      { t: 0.0, ankle: 16 },
-      { t: 0.44, ankle: -28 },
-      { t: 0.60, ankle: -28 },
-      { t: 1.0, ankle: 16 },
+      { t: 0.0, ankle: 14 },
+      { t: 0.44, ankle: -30 },
+      { t: 0.60, ankle: -30 },
+      { t: 1.0, ankle: 14 },
     ];
     const s = sampleCycleKeyframes(kf, p, ['ankle']);
-    const bio = solveCalfBiomechanics({ hipFlexDeg: 85, kneeFlexDeg: kneeDeg, ankleDeg: s.ankle, loadContext: 'passive' });
-    const baseBio = solveCalfBiomechanics({ hipFlexDeg: 85, kneeFlexDeg: 88, ankleDeg: s.ankle, loadContext: 'passive' });
+
+    // Exact 2-link closed-chain inverse kinematics:
+    // Pelvis seated at hip (0,0); MTP ball planted flat on IMMOVABLE foot block top (y_ball = -4.57)!
+    const L1 = 4.25;
+    const L2 = 3.68;
+    const yBall = -4.57;
+    const yAnkleRef = yBall + 0.455;
+    const targetKneeRad = targetKneeDeg * DEG2RAD;
+    const d0 = Math.sqrt(L1 * L1 + L2 * L2 - 2 * L1 * L2 * Math.cos(Math.PI - targetKneeRad));
+    const zAnkleRef = Math.sqrt(Math.max(0.5, d0 * d0 - yAnkleRef * yAnkleRef));
+    const zBall = zAnkleRef + 0.56;
+
+    const solveIkAtAnkle = (ankleDegVal) => {
+      const phi = -ankleDegVal * DEG2RAD;
+      const yAnk = yBall + 0.455 * Math.cos(phi) + 0.56 * Math.sin(phi);
+      const zAnk = zBall + 0.455 * Math.sin(phi) - 0.56 * Math.cos(phi);
+      const d = clamp(Math.hypot(yAnk, zAnk), Math.abs(L1 - L2) + 0.16, L1 + L2 - 0.16);
+      const cosK = clamp((L1 * L1 + L2 * L2 - d * d) / (2 * L1 * L2), -1, 1);
+      const kDeg = (Math.PI - Math.acos(cosK)) / DEG2RAD;
+      const beta = Math.atan2(zAnk, -yAnk);
+      const gamma = Math.acos(clamp((L1 * L1 + d * d - L2 * L2) / (2 * L1 * d), -1, 1));
+      const hDeg = (beta + gamma) / DEG2RAD;
+      return { hipDeg: hDeg, kneeDeg: kDeg };
+    };
+
+    const ik = solveIkAtAnkle(s.ankle);
+    const bio = solveCalfBiomechanics({ hipFlexDeg: ik.hipDeg, kneeFlexDeg: ik.kneeDeg, ankleDeg: s.ankle, loadContext: 'enduranceRun' });
+    const baseBio = solveCalfBiomechanics({ hipFlexDeg: 85, kneeFlexDeg: 88, ankleDeg: s.ankle, loadContext: 'enduranceRun' });
     return {
       ...bio,
       progress: p,
@@ -276,9 +304,10 @@ export function evaluateCalfRehabExerciseAt(exerciseId, progress01, opts = {}) {
       poseExtra: {
         propMode: 'seatedCalfBench',
         pinSeatedCalf: true,
+        stationaryBlockZ: zBall + 0.46,
         bodyLeanDeg: 0,
-        leftHipFlexDeg: 85,
-        leftKneeFlexDeg: kneeDeg,
+        leftHipFlexDeg: ik.hipDeg,
+        leftKneeFlexDeg: ik.kneeDeg,
       },
     };
   }

@@ -23,9 +23,12 @@ import {
   solveCalfBiomechanics,
 } from './calfBiomechanics.js';
 import {
+  CALF_BAXTER_TIERS,
+  CALF_DOSAGE_COMPARISON,
   CALF_HEEL_RISE_NORMS,
   CALF_LOAD_SELECTION_MATRIX,
   CALF_PAIN_MONITORING,
+  CALF_PRENTICE_ACHILLES_MILESTONES,
   CALF_REHAB_EXERCISES,
   CALF_REHAB_META,
   CALF_REHAB_ORDER,
@@ -80,8 +83,13 @@ export function createCalfModule() {
     activeInjuryId: 'soleusCentralTendon',
     injuryGrade: 2,
     injurySubTab: 'imaging',
+    injuryMomentPlaying: false,
+    injuryMomentProgress: 1.0,
     showComparePanel: false,
     showRtsOverview: false,
+    showBaxterTable: true,
+    showDosageTable: false,
+    showPostOpTable: false,
     rehabPhaseId: 'phase2',
     rehabExerciseId: 'standingCalfRaise',
     rehabProgress: 0.50,
@@ -113,8 +121,37 @@ export function createCalfModule() {
     ctx.viewer.setRehabPostureVisible(state.rehabShowBodyGuide);
   }
 
+  function applyInjuryMomentPose(inj, t01 = 1.0) {
+    const im = inj?.injuryMoment;
+    if (!im) return;
+    const t = Math.max(0, Math.min(1, t01));
+    const lerpV = (a, b) => a + (b - a) * t;
+    const pose = {
+      hipFlexDeg: Math.round(lerpV(im.poseStart.hipFlexDeg, im.posePeak.hipFlexDeg)),
+      kneeFlexDeg: Math.round(lerpV(im.poseStart.kneeFlexDeg, im.posePeak.kneeFlexDeg)),
+      ankleDeg: Math.round(lerpV(im.poseStart.ankleDeg, im.posePeak.ankleDeg)),
+      loadContext: im.posePeak.loadContext || 'explosivePush',
+    };
+    ctx.viewer.setModuleState({ activeInjuryId: inj.id, injuryGrade: state.injuryGrade });
+    applyBio(solveCalfBiomechanics(pose));
+  }
+
+  function applyAchillesRepairPose(prog) {
+    let ankleDeg = 0;
+    if (prog >= 0.55 && prog <= 0.82) {
+      const t = (prog - 0.55) / 0.27;
+      const smooth = t * t * (3 - 2 * t);
+      ankleDeg = Math.round(0 + (-20 - 0) * smooth);
+    } else if (prog > 0.82) {
+      ankleDeg = -20;
+    }
+    ctx.viewer.setModuleState({ clinicalActive: true, clinicalProcedure: state.clinicalProcedure, clinicalProgress: prog });
+    applyBio(solveCalfBiomechanics({ hipFlexDeg: 0, kneeFlexDeg: 10, ankleDeg }));
+  }
+
   function switchMode(modeId) {
     state.activeMode = modeId;
+    state.injuryMomentPlaying = false;
     ctx.viewer.setModuleState({
       activeInjuryId: null,
       clinicalActive: false,
@@ -139,11 +176,12 @@ export function createCalfModule() {
       ctx.syncCameraButtons('lateral');
       ctx.setMobileSheetTitle('膝踝联动生物力学与动作');
     } else if (modeId === 'injury') {
+      const inj = CALF_INJURY_PATTERNS.find((x) => x.id === state.activeInjuryId) || CALF_INJURY_PATTERNS[0];
+      state.injuryMomentProgress = 1.0;
       ctx.applyVisualPreset('xrayAponeurosis');
-      ctx.viewer.setModuleState({ activeInjuryId: state.activeInjuryId, injuryGrade: state.injuryGrade });
-      applyBio(solveCalfBiomechanics({ hipFlexDeg: 0, kneeFlexDeg: 6, ankleDeg: 18, loadContext: 'explosivePush' }));
-      ctx.viewer.setCameraPreset('posterior');
-      ctx.syncCameraButtons('posterior');
+      applyInjuryMomentPose(inj, 1.0);
+      ctx.viewer.setCameraPreset(inj.injuryMoment?.cameraPreset || 'posterior');
+      ctx.syncCameraButtons(inj.injuryMoment?.cameraPreset || 'posterior');
       ctx.setMobileSheetTitle('Prakash / Pedret 分型与损伤');
     } else if (modeId === 'rehab') {
       ctx.applyVisualPreset('xrayAponeurosis');
@@ -151,14 +189,18 @@ export function createCalfModule() {
       applyRehabPose();
       ctx.viewer.setCameraPreset(ex.cameraPreset);
       ctx.syncCameraButtons(ex.cameraPreset);
-      ctx.setMobileSheetTitle('Green 2022 小腿康复实验室');
+      ctx.setMobileSheetTitle('Green 2022 / Baxter 小腿康复');
     } else if (modeId === 'clinical') {
       ctx.applyVisualPreset('xrayAponeurosis');
-      ctx.viewer.setModuleState({ clinicalActive: true, clinicalProcedure: state.clinicalProcedure, clinicalProgress: state.clinicalProgress });
-      applyBio(solveCalfBiomechanics({ hipFlexDeg: 0, kneeFlexDeg: 10, ankleDeg: -10 }));
+      if (state.clinicalProcedure === 'achillesRepair') {
+        applyAchillesRepairPose(state.clinicalProgress);
+      } else {
+        ctx.viewer.setModuleState({ clinicalActive: true, clinicalProcedure: state.clinicalProcedure, clinicalProgress: state.clinicalProgress });
+        applyBio(solveCalfBiomechanics({ hipFlexDeg: 0, kneeFlexDeg: 10, ankleDeg: 12 }));
+      }
       ctx.viewer.setCameraPreset('achillesClose');
       ctx.syncCameraButtons('achillesClose');
-      ctx.setMobileSheetTitle('跟腱修复与 Tennis Leg 超声');
+      ctx.setMobileSheetTitle('跟腱 Krackow 修复与动态超声');
     }
 
     ctx.syncPlaybackBar();
@@ -246,8 +288,8 @@ export function createCalfModule() {
             <div class="btn-grid">
               ${CALF_MOVEMENTS.map((m) => `<button class="choice-btn ${m.id === mov.id ? 'active' : ''}" data-cf-mov="${m.id}">${m.titleZh}</button>`).join('')}
             </div>
-            <div class="callout-box warn" style="margin-top:8px;">
-              <strong>${mov.riskZh}：</strong>${mov.whyZh}
+            <div id="cf-danger-banner" class="callout-box ${(state.movementPhase >= mov.dangerRange[0] && state.movementPhase <= mov.dangerRange[1]) ? 'red' : ''}" style="margin-top:8px;">
+              <strong>${(state.movementPhase >= mov.dangerRange[0] && state.movementPhase <= mov.dangerRange[1]) ? '⚠ 正处于高危致伤瞬间！ · ' : ''}${mov.riskZh}：</strong>${mov.whyZh}
               <div style="margin-top:5px;">
                 <button class="speed-pill active" id="cf-btn-freeze-danger">定格高危瞬间</button>
                 <button class="speed-pill" data-cf-jump-inj="${mov.linkedInjury}">查看对应损伤 →</button>
@@ -289,6 +331,22 @@ export function createCalfModule() {
           <div class="callout-box" style="margin-top:7px;">
             <strong>${inj.titleZh} · ${gSpec.bamicCode}</strong><br/>${gSpec.imagingDetailZh}
           </div>
+          ${inj.injuryMoment ? `
+            <div class="callout-box red" style="margin-top:7px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                <strong>致伤瞬间定义：${inj.injuryMoment.labelZh}</strong>
+              </div>
+              <div style="font-size:11px;margin-top:4px;">
+                <strong>峰值姿态：</strong>膝 ${inj.injuryMoment.posePeak.kneeFlexDeg}° × 踝 ${inj.injuryMoment.posePeak.ankleDeg > 0 ? '+' : ''}${inj.injuryMoment.posePeak.ankleDeg}°（${inj.injuryMoment.phaseTypeZh}）<br/>
+                <strong>失效机制：</strong>${inj.injuryMoment.biomechTriggerZh}<br/>
+                <strong>易损靶区：</strong>${inj.injuryMoment.dangerHighlightZh}
+              </div>
+              <div class="speed-pills" style="margin-top:6px;">
+                <button class="speed-pill active" id="cf-btn-play-moment">▶ 回放致伤瞬间</button>
+                <button class="speed-pill" id="cf-btn-freeze-moment">定格断裂瞬间</button>
+              </div>
+            </div>
+          ` : ''}
           <div style="margin-top:6px;">${renderCalfRtsTimelineSvg(inj, state.injuryGrade)}</div>
         </div>
         <div class="sec-card">
@@ -353,7 +411,8 @@ export function createCalfModule() {
             <span class="prov-badge demo">${ex.badgeZh}</span>
           </div>
           <h4 style="font-size:13px;margin:4px 0;">${ex.titleZh}</h4>
-          <p class="sec-sub" style="margin-bottom:6px;">${ex.paperBasisZh}</p>
+          <p class="sec-sub" style="margin-bottom:5px;">${ex.paperBasisZh}</p>
+          ${ex.baxterTierZh ? `<div class="callout-box emerald" style="margin-bottom:5px;font-size:11px;"><strong>负荷分级：</strong>${ex.baxterTierZh}<br/><strong>剂量参考：</strong>${ex.protocolNoteZh}</div>` : ''}
           <div class="acl-player-row" style="margin-bottom:6px;">
             <button id="cf-btn-rehab-play" class="play-btn">${state.rehabPlaying ? '⏸' : '▶'}</button>
             <button class="speed-pill" id="cf-btn-rehab-peak" style="margin-left:auto;">${ex.peakBtnLabelZh}</button>
@@ -373,8 +432,55 @@ export function createCalfModule() {
           </div>
           <p class="sec-sub" style="margin:4px 0 8px;">${cc.explainZh}</p>
           <div id="cf-rehab-svg-host">${renderCalfRehabCurveSvg(ex.id, state.rehabProgress, state.rehabParamVal, { band: ex.curveBand, shortZh: ex.shortZh })}</div>
+          <div style="margin-top:8px;">
+            <div style="font-size:11px;font-weight:700;color:var(--emerald);margin-bottom:4px;">临床动作要领（Coaching Cues）</div>
+            <ul class="info-list">${ex.postureCuesZh.map((c) => `<li>${c}</li>`).join('')}</ul>
+            <div style="font-size:11px;font-weight:700;color:var(--accent);margin:6px 0 4px;">3D 透视观察重点</div>
+            <ul class="info-list">${ex.observationTipsZh.map((c) => `<li>${c}</li>`).join('')}</ul>
+            <div style="font-size:11px;font-weight:700;color:var(--text);margin:6px 0 4px;">动作 4 时相分解</div>
+            <div style="display:grid;gap:4px;">
+              ${ex.phases.map((ph) => `<div class="prog-axis-row" style="font-size:10.8px;"><strong>${ph.nameZh}：</strong>${ph.descZh}</div>`).join('')}
+            </div>
+          </div>
           <div class="ref-chips" style="margin-top:8px;">
             ${ex.refs.map((rk) => `<button class="ref-chip" data-open-ref="${rk}">${getCalfRefShort(rk)}</button>`).join('')}
+          </div>
+        </div>
+        <div class="sec-card">
+          <div class="sec-title">循证康复剂量与负荷参考表（Prentice 7e / Baxter / Beyer）</div>
+          <div class="btn-grid btn-grid-3" style="margin-bottom:7px;">
+            <button class="choice-btn ${state.showBaxterTable ? 'active' : ''}" id="cf-btn-tab-baxter" style="text-align:center;">Baxter 四阶</button>
+            <button class="choice-btn ${state.showDosageTable ? 'active' : ''}" id="cf-btn-tab-dosage" style="text-align:center;">HSR vs 离心</button>
+            <button class="choice-btn ${state.showPostOpTable ? 'active' : ''}" id="cf-btn-tab-postop" style="text-align:center;">跟腱术后里程碑</button>
+          </div>
+          ${state.showBaxterTable ? `
+            <p class="sec-sub" style="margin-bottom:4px;">Baxter et al. (2021) 跟腱负荷指数（50% 峰力 + 30% 冲量 + 20% 加载率）：</p>
+            <div style="display:grid;gap:4px;">
+              ${CALF_BAXTER_TIERS.map((bt) => `
+                <div class="prog-axis-row" style="border-left:3px solid ${bt.color};font-size:10.8px;">
+                  <strong>${bt.tier}（指数 ${bt.index} · ${bt.peakBw} BW）</strong><br/>${bt.examplesZh}
+                </div>
+              `).join('')}
+            </div>
+          ` : ''}
+          ${state.showDosageTable ? `
+            <table class="bamic-table">
+              <thead><tr><th>维度</th><th>Beyer 2015 HSR</th><th>Alfredson 1998 离心</th></tr></thead>
+              <tbody>${CALF_DOSAGE_COMPARISON.map((r) => `<tr><td><strong>${r.dim}</strong></td><td>${r.hsr}</td><td>${r.alf}</td></tr>`).join('')}</tbody>
+            </table>
+          ` : ''}
+          ${state.showPostOpTable ? `
+            <p class="sec-sub" style="margin-bottom:4px;">综合 Prentice 第 22 章（Halverson & Hirth 2020）、Willits 2010 与 Chimenti 2024 CPG：</p>
+            <div style="display:grid;gap:4px;">
+              ${CALF_PRENTICE_ACHILLES_MILESTONES.map((ms) => `
+                <div class="prog-axis-row" style="border-left:3px solid var(--accent);font-size:10.8px;">
+                  <strong>${ms.phaseZh}</strong><br/>${ms.detailZh}
+                </div>
+              `).join('')}
+            </div>
+          ` : ''}
+          <div class="ref-chips" style="margin-top:8px;">
+            ${['baxter2021', 'beyer2015', 'silbernagel2020', 'chimenti2024', 'halverson2020'].map((rk) => `<button class="ref-chip" data-open-ref="${rk}">${getCalfRefShort(rk)}</button>`).join('')}
           </div>
         </div>
         <div class="sec-card">
@@ -399,7 +505,7 @@ export function createCalfModule() {
     return `
       <div class="sec-card">
         <div class="seg-tabs">
-          <button class="seg-btn ${proc.id === 'achillesRepair' ? 'active' : ''}" data-cf-proc="achillesRepair">跟腱断裂修复与神经保护</button>
+          <button class="seg-btn ${proc.id === 'achillesRepair' ? 'active' : ''}" data-cf-proc="achillesRepair">跟腱断裂 Krackow 修复</button>
           <button class="seg-btn ${proc.id === 'tennisLegUs' ? 'active' : ''}" data-cf-proc="tennisLegUs">Tennis Leg 动态超声鉴别</button>
         </div>
         <p class="sec-sub" style="margin:6px 0 0;">${proc.introZh}</p>
@@ -547,9 +653,31 @@ export function createCalfModule() {
     panelEl.querySelectorAll('[data-cf-inj]').forEach((b) => {
       b.addEventListener('click', () => {
         state.activeInjuryId = b.dataset.cfInj;
-        ctx.viewer.setModuleState({ activeInjuryId: state.activeInjuryId });
+        state.injuryMomentPlaying = false;
+        state.injuryMomentProgress = 1.0;
+        const inj = CALF_INJURY_PATTERNS.find((x) => x.id === state.activeInjuryId);
+        if (inj) {
+          applyInjuryMomentPose(inj, 1.0);
+          ctx.viewer.setCameraPreset(inj.injuryMoment?.cameraPreset || 'posterior');
+          ctx.syncCameraButtons(inj.injuryMoment?.cameraPreset || 'posterior');
+        }
         ctx.renderRightPanel();
+        ctx.updateMiniTelemetry();
       });
+    });
+    panelEl.querySelector('#cf-btn-play-moment')?.addEventListener('click', () => {
+      state.injuryMomentProgress = 0.0;
+      state.injuryMomentPlaying = true;
+      const inj = CALF_INJURY_PATTERNS.find((x) => x.id === state.activeInjuryId);
+      if (inj) applyInjuryMomentPose(inj, 0.0);
+      ctx.updateMiniTelemetry();
+    });
+    panelEl.querySelector('#cf-btn-freeze-moment')?.addEventListener('click', () => {
+      state.injuryMomentPlaying = false;
+      state.injuryMomentProgress = 1.0;
+      const inj = CALF_INJURY_PATTERNS.find((x) => x.id === state.activeInjuryId);
+      if (inj) applyInjuryMomentPose(inj, 1.0);
+      ctx.updateMiniTelemetry();
     });
     panelEl.querySelectorAll('[data-cf-grade]').forEach((b) => {
       b.addEventListener('click', () => {
@@ -562,7 +690,8 @@ export function createCalfModule() {
         } else {
           state.injuryGrade = g;
         }
-        ctx.viewer.setModuleState({ activeInjuryId: state.activeInjuryId, injuryGrade: state.injuryGrade });
+        const curInj = CALF_INJURY_PATTERNS.find((x) => x.id === state.activeInjuryId);
+        if (curInj) applyInjuryMomentPose(curInj, 1.0);
         ctx.renderRightPanel();
       });
     });
@@ -631,6 +760,25 @@ export function createCalfModule() {
     panelEl.querySelector('#cf-btn-rparam-a')?.addEventListener('click', () => setParam(CALF_REHAB_EXERCISES[state.rehabExerciseId].contrastControl.presetAVal));
     panelEl.querySelector('#cf-btn-rparam-b')?.addEventListener('click', () => setParam(CALF_REHAB_EXERCISES[state.rehabExerciseId].contrastControl.presetBVal));
 
+    panelEl.querySelector('#cf-btn-tab-baxter')?.addEventListener('click', () => {
+      state.showBaxterTable = true;
+      state.showDosageTable = false;
+      state.showPostOpTable = false;
+      ctx.renderRightPanel();
+    });
+    panelEl.querySelector('#cf-btn-tab-dosage')?.addEventListener('click', () => {
+      state.showBaxterTable = false;
+      state.showDosageTable = true;
+      state.showPostOpTable = false;
+      ctx.renderRightPanel();
+    });
+    panelEl.querySelector('#cf-btn-tab-postop')?.addEventListener('click', () => {
+      state.showBaxterTable = false;
+      state.showDosageTable = false;
+      state.showPostOpTable = true;
+      ctx.renderRightPanel();
+    });
+
     // Clinical
     const selectStep = (stepId) => {
       const proc = CALF_CLINICAL_PROCEDURES[state.clinicalProcedure];
@@ -638,8 +786,13 @@ export function createCalfModule() {
       state.clinicalStepId = st.id;
       state.clinicalProgress = (st.range[0] + st.range[1]) * 0.5;
       state.clinicalPlaying = false;
-      ctx.viewer.setModuleState({ clinicalActive: true, clinicalProcedure: proc.id, clinicalProgress: state.clinicalProgress });
+      if (proc.id === 'achillesRepair') {
+        applyAchillesRepairPose(state.clinicalProgress);
+      } else {
+        ctx.viewer.setModuleState({ clinicalActive: true, clinicalProcedure: proc.id, clinicalProgress: state.clinicalProgress });
+      }
       ctx.renderRightPanel();
+      ctx.updateMiniTelemetry();
     };
     panelEl.querySelectorAll('[data-cf-proc]').forEach((b) => {
       b.addEventListener('click', () => {
@@ -658,7 +811,12 @@ export function createCalfModule() {
       state.clinicalPlaying = false;
       state.clinicalProgress = Number(e.target.value) / 1000;
       panelEl.querySelector('#cf-val-clin-prog').textContent = `${Math.round(state.clinicalProgress * 100)}%`;
-      ctx.viewer.setModuleState({ clinicalProgress: state.clinicalProgress });
+      if (state.clinicalProcedure === 'achillesRepair') {
+        applyAchillesRepairPose(state.clinicalProgress);
+      } else {
+        ctx.viewer.setModuleState({ clinicalProgress: state.clinicalProgress });
+      }
+      ctx.updateMiniTelemetry();
     });
   }
 
@@ -743,7 +901,21 @@ export function createCalfModule() {
       if (state.activeMode === 'biomech' && state.biomechSubMode === 'movement' && state.isPlaying) {
         state.movementPhase = (state.movementPhase + dt * state.playbackSpeed * 0.45) % 1;
         applyBio(evaluateCalfMovementAt(state.activeMovementId, state.movementPhase));
+        const banner = document.getElementById('cf-danger-banner');
+        const mov = CALF_MOVEMENTS.find((m) => m.id === state.activeMovementId);
+        if (banner && mov) {
+          const inDanger = state.movementPhase >= mov.dangerRange[0] && state.movementPhase <= mov.dangerRange[1];
+          banner.classList.toggle('red', inDanger);
+        }
         return state.movementPhase;
+      }
+      if (state.activeMode === 'injury' && state.injuryMomentPlaying) {
+        state.injuryMomentProgress = Math.min(1.0, state.injuryMomentProgress + dt * 0.65);
+        const inj = CALF_INJURY_PATTERNS.find((x) => x.id === state.activeInjuryId);
+        if (inj) applyInjuryMomentPose(inj, state.injuryMomentProgress);
+        if (state.injuryMomentProgress >= 1.0) state.injuryMomentPlaying = false;
+        ctx.updateMiniTelemetry();
+        return null;
       }
       if (state.activeMode === 'rehab' && state.rehabPlaying) {
         state.rehabProgress = (state.rehabProgress + dt * state.rehabSpeed * 0.45) % 1;
@@ -752,11 +924,16 @@ export function createCalfModule() {
       }
       if (state.activeMode === 'clinical' && state.clinicalPlaying) {
         state.clinicalProgress = (state.clinicalProgress + dt * 0.16) % 1;
-        ctx.viewer.setModuleState({ clinicalProgress: state.clinicalProgress });
+        if (state.clinicalProcedure === 'achillesRepair') {
+          applyAchillesRepairPose(state.clinicalProgress);
+        } else {
+          ctx.viewer.setModuleState({ clinicalProgress: state.clinicalProgress });
+        }
         const sl = document.getElementById('cf-sl-clin-prog');
         if (sl) sl.value = String(Math.round(state.clinicalProgress * 1000));
         const val = document.getElementById('cf-val-clin-prog');
         if (val) val.textContent = `${Math.round(state.clinicalProgress * 100)}%`;
+        ctx.updateMiniTelemetry();
       }
       return null;
     },

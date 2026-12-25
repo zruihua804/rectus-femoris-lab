@@ -416,14 +416,18 @@ export function buildFootAndCalcaneus(mats) {
   const midfoot = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.14, 0.56), boneMat);
   midfoot.position.set(0.02, -0.34, 0.28);
   midfoot.rotation.x = 0.12;
+  const toesGroup = new THREE.Group();
+  toesGroup.position.set(0.02, -0.40, 0.56);
   const forefoot = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.11, 0.50), boneMat);
-  forefoot.position.set(0.02, -0.40, 0.78);
-  footGroup.add(midfoot, forefoot);
+  forefoot.position.set(0, 0.0, 0.24);
+  toesGroup.add(forefoot);
+  footGroup.add(midfoot, toesGroup);
   tagAnatomy(footGroup, 'footSkeleton');
   group.add(footGroup);
 
   return {
     group,
+    toesGroup,
     material: boneMat,
     facetMaterial: facetMat,
     parts: {
@@ -651,8 +655,14 @@ export function buildWholeBodyPostureLayer(mats) {
   scFloor.position.set(1.02, -5.10, 2.55);
   seatedCalfBench.add(scFloor);
   const scStep = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.48, 1.4), matAccentMat);
-  scStep.position.set(1.02, -4.81, 4.85);
+  scStep.position.set(1.02, -4.81, 4.92);
   seatedCalfBench.add(scStep);
+
+  // Seated Calf Raise Thigh/Knee Resistance Roller Pad (moves vertically with the lifted knee!)
+  const seatedKneeLoadPad = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 3.0, 16), matAccentMat);
+  seatedKneeLoadPad.rotation.z = Math.PI / 2;
+  seatedKneeLoadPad.position.set(1.02, 0.35, 3.90);
+  seatedCalfBench.add(seatedKneeLoadPad);
 
   // Seated Reclined Leg Extension Bench
   const benchGroup = new THREE.Group();
@@ -770,6 +780,7 @@ export function buildWholeBodyPostureLayer(mats) {
     calfStepBox,
     seatedCalfBench,
     seatedCalfStep: scStep,
+    seatedKneeLoadPad,
     benchGroup,
     backrestPivot,
     supineMatGroup,

@@ -96,6 +96,28 @@ export const CALF_HEEL_RISE_NORMS = {
   noteZh: '健康成人常模随年龄与性别波动（年轻成人常见中位数约 25–33 次且须保持全幅高度），临床应同时对比直膝与屈膝双角度左右对称性，勿将单次次数当作唯一复出标准。',
 };
 
+export const CALF_BAXTER_TIERS = [
+  { tier: 'Tier 1', index: '< 0.25', peakBw: '0.5–1.8×', color: '#38bdf8', examplesZh: '坐姿双腿提踵 (0.10) · 坐姿单腿 (0.13) · 深蹲 (0.17) · 双腿站立提踵 (0.25)' },
+  { tier: 'Tier 2', index: '0.25–0.50', peakBw: '2.1–3.3×', color: '#10b981', examplesZh: '弓步前腿 (0.29) · 步行支撑期 (0.36, 里程碑) · 双腿前跳 (0.41) · 单腿站立提踵 (0.49)' },
+  { tier: 'Tier 3', index: '0.50–0.75', peakBw: '3.6–5.4×', color: '#f59e0b', examplesZh: '双腿落跳 (0.52) · 双腿弹跳 (0.56) · 跑步支撑期 (0.60) · 单腿纵跳 (0.71) · 单腿前跳 (0.74)' },
+  { tier: 'Tier 4', index: '> 0.75', peakBw: '> 7.0×', color: '#ef4444', examplesZh: '单腿落跳、单腿连续爆发跳与全速冲刺变向（重返高阶运动门槛）' },
+];
+
+export const CALF_DOSAGE_COMPARISON = [
+  { dim: '频率与周期', hsr: '3 次/周 × 12 周（依从性高）', alf: '2 次/天 × 7 天/周 × 12 周' },
+  { dim: '动作节奏', hsr: '向心 3 s + 离心 3 s（共 6 s/次）', alf: '专注离心下放 3 s（健侧/双腿起）' },
+  { dim: '组数与渐进', hsr: 'W1: 3×15RM → W2–3: 3×12RM → W4–5: 4×10RM → W6–8: 4×8RM → W9–12: 4×6RM', alf: '直膝 3×15 + 屈膝 3×15（疼痛耐受内逐步负重背包）' },
+  { dim: '器械与部位', hsr: '坐姿提踵机 + 站立提踵/腿举（双轨负荷）', alf: '台阶边缘徒手/背包（全幅背屈下沉）' },
+  { dim: '证据来源', hsr: 'Beyer et al. 2015 (AJSM RCT) · Chimenti 2024 CPG', alf: 'Alfredson et al. 1998 (AJSM) · Silbernagel 2020' },
+];
+
+export const CALF_PRENTICE_ACHILLES_MILESTONES = [
+  { phaseZh: '0–4 周 · 保护与早动', detailZh: '跖屈支具保护渐减足跟垫、控制肿胀；开链轻柔活动与痛阈内等长激活，维持心肺（骑行/上肢功量计）。' },
+  { phaseZh: '4–8 周 · 渐进负重', detailZh: '随术者/医师许可从部分负重过渡至全负重；弹力带开链跖屈过渡至闭链轻载（Total Gym / 双腿提踵），先重向心后加离心。' },
+  { phaseZh: '10–12 周 · 力量与慢跑', detailZh: '稳步导入离心与 HSR 重负荷抗阻；满足无跛行步态及对称控制后方可启动走跑交替与等速测试。' },
+  { phaseZh: '3–6+ 月 · 复出客观门禁', detailZh: '依据 Prentice 第 22 章 (Halverson & Hirth 2020)：① 主动全幅 ROM 对称；② 等速跖屈峰力 90%–95%；③ 30 s 全幅单腿提踵次数 90%–95%；④ 无痛跑跳专项通关。' },
+];
+
 export const CALF_REHAB_ORDER = [
   'standingCalfRaise',
   'seatedSoleusRaise',
@@ -111,6 +133,8 @@ export const CALF_REHAB_EXERCISES = {
     shortZh: '站立提踵',
     badgeZh: '直膝 vs 屈膝对照',
     sourceBadgeZh: '共识依据 (Green 2022)',
+    baxterTierZh: 'Baxter Tier 1 (双腿 0.25) → Tier 2 (单腿 0.49, ~3.0× BW)',
+    protocolNoteZh: 'HSR 参考：3 次/周，3 s 向心 / 3 s 离心（Beyer 2015）；复出参考：双侧 30 s 单腿提踵 ≥90%–95% 对称（Halverson 2020）。',
     titleZh: '站立单/双腿提踵 (Standing Calf Raise)',
     titleEn: 'Straight-Knee vs Bent-Knee Standing Heel Rise',
     cameraPreset: 'rehabStep',
@@ -155,6 +179,8 @@ export const CALF_REHAB_EXERCISES = {
     shortZh: '坐姿屈膝提踵',
     badgeZh: '比目鱼肌专属核心',
     sourceBadgeZh: '循证依据 (O’Neill 2019)',
+    baxterTierZh: 'Baxter Tier 1 (双腿 0.10 / 单腿 0.13, ~0.5–0.7× BW)',
+    protocolNoteZh: '膝上负重渐进（Beyer 2015 HSR：15RM→6RM，慢速 3s–3s）；早期即可安全高容量重建比目鱼肌及中央腱耐力。',
     titleZh: '坐姿屈膝负重提踵 (Seated Soleus Raise)',
     titleEn: 'Isolated Bent-Knee Soleus Strengthening',
     cameraPreset: 'rehabSeated',
@@ -198,6 +224,8 @@ export const CALF_REHAB_EXERCISES = {
     shortZh: 'Alfredson 台阶离心',
     badgeZh: '经典双轨离心方案',
     sourceBadgeZh: '经典 RCT (Alfredson 1998)',
+    baxterTierZh: 'Baxter Tier 2 (全幅背屈慢离心，随负重升至中高冲量)',
+    protocolNoteZh: 'Alfredson 1998：直膝 3×15 + 屈膝 3×15，2 次/天 × 12 周（疼痛 ≤5/10 且次日晨僵回落基线）。',
     titleZh: 'Alfredson 台阶大负荷离心下放',
     titleEn: 'Heavy-Load Straight & Bent-Knee Eccentric Heel Drop',
     cameraPreset: 'rehabStep',
@@ -240,6 +268,8 @@ export const CALF_REHAB_EXERCISES = {
     shortZh: '屈膝等长控停',
     badgeZh: '早期镇痛 · 中央腱保护',
     sourceBadgeZh: '临床共识 (Green 2022)',
+    baxterTierZh: 'Baxter Tier 1 (低加载率等长激活)',
+    protocolNoteZh: 'Silbernagel 2020 / Prentice 第 22 章推荐急性早期用于疼痛调控与神经肌肉维持，避开暴力背屈末端。',
     titleZh: '屈膝位比目鱼肌等长保持 (Bent-Knee Iso Hold)',
     titleEn: 'Early Submaximal Isometric Soleus Loading',
     cameraPreset: 'rehabStep',
@@ -282,6 +312,8 @@ export const CALF_REHAB_EXERCISES = {
     shortZh: '扶墙斜撑提踵',
     badgeZh: '加速蹬伸姿态过渡',
     sourceBadgeZh: '力学应用 (Dorn 2012)',
+    baxterTierZh: 'Baxter Tier 2–3 过渡（水平推力与加载率渐升）',
+    protocolNoteZh: '衔接慢速 HSR/离心力量与阶段 5 跑步加速蹬伸（Green 2022；Chimenti 2024）。',
     titleZh: '扶墙前倾比目鱼肌驱动 (Wall-Drive Soleus Raise)',
     titleEn: 'Forward-Lean Acceleration-Specific Calf Drive',
     cameraPreset: 'rehabWall',
@@ -324,6 +356,8 @@ export const CALF_REHAB_EXERCISES = {
     shortZh: '弹性 Pogo 小跳',
     badgeZh: 'SSC 刚度 · 回归跑跳前',
     sourceBadgeZh: '共识依据 (Green 2022)',
+    baxterTierZh: 'Baxter Tier 3–4 (双腿跳 0.56 → 跑步 0.60 → 单腿跳 >7.0× BW)',
+    protocolNoteZh: '须先通过无痛全幅单腿力量与耐心测试（Prentice 第 22 章），每周保留 ≥48 h 恢复间隔。',
     titleZh: '原位弹性小跳 (Pogo Plyometric Hop)',
     titleEn: 'Stretch-Shortening Cycle Achilles Stiffness Drill',
     cameraPreset: 'rehabStep',
