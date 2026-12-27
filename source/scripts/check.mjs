@@ -127,6 +127,44 @@ import {
   renderCalfRtsComparisonSvg,
   renderCalfRtsTimelineSvg,
 } from '../src/modules/calf/calfSvg.js';
+import {
+  ADD_MOVEMENT_CYCLES,
+  ADD_NEUTRAL_POSE,
+  evaluateAddMovementAt,
+  evaluateAddRehabExerciseAt,
+  solveAdductorBiomechanics,
+} from '../src/modules/adductor/addBiomechanics.js';
+import {
+  ADD_ANATOMY_INFO,
+  ADD_CLINICAL_PROCEDURES,
+  ADD_INJURY_PATTERNS,
+  ADD_REFERENCES,
+  ADD_RTS_BENCHMARKS,
+  DOHA_ENTITIES,
+  GROIN_RED_FLAGS,
+  MRI_AL_TYPES,
+  PLAC_CLASSIFICATION,
+} from '../src/modules/adductor/addClinicalData.js';
+import {
+  ADD_CAE_PROGRESSION_TABLE,
+  ADD_DAILY_TRAFFIC_LIGHT,
+  ADD_HAGOS_SELF_CHECK,
+  ADD_REHAB_EXERCISES,
+  ADD_REHAB_ORDER,
+  ADD_REHAB_PHASES,
+} from '../src/modules/adductor/addRehabData.js';
+import {
+  buildAdductorSystem,
+  updateAdductorSystem,
+} from '../src/modules/adductor/addRig.js';
+import {
+  getAddRefShort,
+  renderAddAxialCrossSectionSvg,
+  renderAddBiomechCurveSvg,
+  renderAddRehabCurveSvg,
+  renderAddRtsComparisonSvg,
+  renderAddRtsTimelineSvg,
+} from '../src/modules/adductor/addSvg.js';
 import { ALL_REFERENCES } from '../src/platform/references.js';
 
 console.log('Running Lower Limb Muscle Injury Lab (RF + Hamstring) integrity checks...\n');
@@ -888,7 +926,7 @@ for (const r of Object.values(HAM_REFERENCES)) {
   assert.ok(r.doi && r.doi.includes('10.'), `Invalid DOI for ${r.id}`);
   assert.ok(r.pmid === null ? ['ito2025', 'bizzini2025'].includes(r.id) : /^\d+$/.test(r.pmid), `Invalid PMID for ${r.id}`);
 }
-assert.equal(Object.keys(ALL_REFERENCES).length, 98, `Expected 98 total unified references, got ${Object.keys(ALL_REFERENCES).length}`);
+assert.equal(Object.keys(ALL_REFERENCES).length, 114, `Expected 114 total unified references, got ${Object.keys(ALL_REFERENCES).length}`);
 assert.ok(Object.keys(HAM_ANATOMY_INFO).length >= 20, 'Expected >= 20 Hamstring anatomy entries');
 assert.equal(HAM_INJURY_PATTERNS.length, 7, 'Expected 7 Hamstring injury patterns');
 assert.equal(ASKLING_TYPES.length, 2, 'Expected Askling Type I & II definitions');
@@ -1617,4 +1655,231 @@ assert.ok(CALF_ANATOMY_INFO.tibia && CALF_ANATOMY_INFO.fibularHead && CALF_ANATO
 console.log(`✓ Calf stationary-block seated IK (knee lift +${(seatedKneeYHigh - seatedKneeYLow).toFixed(2)}), flat MTP toe hinge & zero-clipping verified`);
 console.log(`✓ True 3D Achilles rupture split (gap ${repStep1.gap.toFixed(2)}→${repStep3.gap.toFixed(2)}) & 4-strand Krackow + epitendinous repair verified`);
 console.log(`✓ Soleus strict zero-knee-lever invariance, 5 movement cycles, 6 Green/Baxter/Beyer rehab drills, 7 injuryMoments & 28 Calf citations (total ${Object.keys(ALL_REFERENCES).length} refs) verified\n`);
+
+// ============================================================================
+// 8. ADDUCTOR & GROIN PAIN LAB VERIFICATION SUITE
+// ============================================================================
+console.log('Running Adductor & Groin Pain Lab verification suite...');
+
+// 8a. Verified primary literature & clinical data integrity
+const addRefKeys = Object.keys(ADD_REFERENCES);
+assert.equal(addRefKeys.length, 16, `Expected 16 verified Adductor references, got ${addRefKeys.length}`);
+assert.ok(
+  ADD_REFERENCES.weir2015 &&
+    ADD_REFERENCES.holmich1999 &&
+    ADD_REFERENCES.haroy2019 &&
+    ADD_REFERENCES.serner2014 &&
+    ADD_REFERENCES.serner2015 &&
+    ADD_REFERENCES.serner2018 &&
+    ADD_REFERENCES.serner2019 &&
+    ADD_REFERENCES.serner2020 &&
+    ADD_REFERENCES.schilders2017 &&
+    ADD_REFERENCES.neumann2010 &&
+    ADD_REFERENCES.aspetar2026Groin,
+  'Missing core Adductor / Groin references'
+);
+for (const r of Object.values(ADD_REFERENCES)) {
+  if (r.id === 'aspetar2026Groin') {
+    assert.equal(r.pmid, null, 'aspetar2026Groin should have pmid: null');
+    assert.equal(r.doi, 'ISSN:2304-0904', 'aspetar2026Groin should record ISSN');
+  } else {
+    assert.ok(r.doi && r.doi.includes('10.'), `Invalid Adductor DOI for ${r.id}`);
+    assert.ok(/^\d+$/.test(r.pmid), `Invalid Adductor PMID for ${r.id}`);
+  }
+  assert.ok(Number.isInteger(r.year) && r.year >= 1999, `Invalid Adductor year for ${r.id}`);
+}
+assert.equal(getAddRefShort('aspetar2026Groin'), 'Aspetar 2026');
+assert.equal(DOHA_ENTITIES.length, 5, 'Expected 5 Doha groin entities');
+assert.ok(GROIN_RED_FLAGS.length >= 4, 'Expected Red Flags list');
+assert.equal(PLAC_CLASSIFICATION.length, 6, 'Expected PLAC Types 1-6 classification');
+assert.ok(MRI_AL_TYPES.length >= 3, 'Expected MRI AL lesion breakdown');
+assert.equal(ADD_INJURY_PATTERNS.length, 7, 'Expected 7 Adductor/groin injury patterns');
+for (const inj of ADD_INJURY_PATTERNS) {
+  assert.ok(inj.injuryMoment && inj.injuryMoment.poseStart && inj.injuryMoment.posePeak && inj.injuryMoment.biomechTriggerZh, `Missing injuryMoment on ${inj.id}`);
+  for (const rk of inj.refs || []) assert.ok(ADD_REFERENCES[rk] || ALL_REFERENCES[rk], `Broken ref ${rk} in ${inj.id}`);
+}
+assert.equal(ADD_RTS_BENCHMARKS.length, 7, 'Expected 7 Adductor RTS benchmarks');
+assert.equal(Object.keys(ADD_CLINICAL_PROCEDURES).length, 2, 'Expected 2 Adductor clinical procedures');
+assert.equal(ADD_REHAB_PHASES.length, 4, 'Expected 4 recreational Adductor rehab phases');
+assert.equal(ADD_DAILY_TRAFFIC_LIGHT.length, 3, 'Expected 3-level pain traffic light');
+assert.equal(ADD_CAE_PROGRESSION_TABLE.length, 3, 'Expected 3-level Harøy CAE progression table');
+assert.ok(ADD_HAGOS_SELF_CHECK.length >= 3, 'Expected HAGOS self-check items');
+assert.equal(ADD_REHAB_ORDER.length, 6, 'Expected 6 Adductor rehab exercises');
+for (const [k, info] of Object.entries(ADD_ANATOMY_INFO)) {
+  for (const rk of info.refs || []) assert.ok(ADD_REFERENCES[rk] || ALL_REFERENCES[rk], `Broken ref ${rk} in ADD_ANATOMY_INFO.${k}`);
+}
+
+// 8b. Strict Adductor Longus zero-knee-lever invariance & Neumann 2010 sagittal torque inversion!
+const alK0 = solveAdductorBiomechanics({ hipFlexDeg: 10, kneeFlexDeg: 0, hipAbdDeg: 28, hipExtRotDeg: 10 });
+const alK90 = solveAdductorBiomechanics({ hipFlexDeg: 10, kneeFlexDeg: 90, hipAbdDeg: 28, hipExtRotDeg: 10 });
+assert.equal(alK0.muscles.adductorLongus.kneeMomentArmCm, 0.0, 'AL knee moment arm must be strictly 0.0 cm');
+assert.equal(alK90.muscles.adductorLongus.kneeMomentArmCm, 0.0, 'AL knee moment arm must remain 0.0 cm');
+assert.equal(alK0.muscles.adductorLongus.mtuDeltaPct, alK90.muscles.adductorLongus.mtuDeltaPct, 'AL MTU length must be 100% invariant to knee flexion angle!');
+assert.equal(alK0.muscles.gracilis.kneeMomentArmCm, 3.1, 'Biarticular Gracilis must have 3.1 cm knee lever arm');
+assert.ok(
+  alK0.muscles.gracilis.mtuDeltaPct - alK90.muscles.gracilis.mtuDeltaPct > 15,
+  `Biarticular Gracilis must shorten strongly from knee 0° to 90° (got ${(alK0.muscles.gracilis.mtuDeltaPct - alK90.muscles.gracilis.mtuDeltaPct).toFixed(1)}%)`
+);
+const neuFlex = solveAdductorBiomechanics({ hipFlexDeg: 10, kneeFlexDeg: 10, hipAbdDeg: 5 });
+const neuExt = solveAdductorBiomechanics({ hipFlexDeg: 85, kneeFlexDeg: 90, hipAbdDeg: 20 });
+assert.ok(neuFlex.muscles.adductorLongus.hipSagittalMaCm > 0, `AL must be flexor at hip 10° (got ${neuFlex.muscles.adductorLongus.hipSagittalMaCm})`);
+assert.ok(neuExt.muscles.adductorLongus.hipSagittalMaCm < 0, `AL must invert to extensor at hip 85° (got ${neuExt.muscles.adductorLongus.hipSagittalMaCm})`);
+
+// 8c. All 5 movement cycles, 6 rehab exercises & SVGs
+for (const movId of Object.keys(ADD_MOVEMENT_CYCLES)) {
+  for (let i = 0; i <= 40; i++) {
+    const ev = evaluateAddMovementAt(movId, i / 40);
+    assert.ok(Number.isFinite(ev.muscles.adductorLongus.mtuDeltaPct) && Number.isFinite(ev.placTensionIdx), `NaN in adductor movement ${movId} step ${i}`);
+  }
+  assert.ok(renderAddBiomechCurveSvg(movId, 0.35, [0.2, 0.42]).includes('<svg'), `Invalid Adductor biomech SVG for ${movId}`);
+}
+for (const exId of ADD_REHAB_ORDER) {
+  const ex = ADD_REHAB_EXERCISES[exId];
+  assert.ok(ex && ex.contrastControl, `Missing Adductor rehab spec: ${exId}`);
+  for (let i = 0; i <= 20; i++) {
+    const ev = evaluateAddRehabExerciseAt(exId, i / 20, { paramVal: ex.contrastControl.defaultVal });
+    assert.ok(Number.isFinite(ev.muscles.adductorLongus.mtuDeltaPct) && Number.isFinite(ev.muscles.gracilis.mtuDeltaPct), `NaN in adductor rehab ${exId} step ${i}`);
+  }
+  for (const rk of ex.refs || []) assert.ok(ADD_REFERENCES[rk] || ALL_REFERENCES[rk], `Broken ref ${rk} in adductor rehab ${exId}`);
+  assert.ok(renderAddRehabCurveSvg(exId, ex.peakProgress, ex.contrastControl.presetBVal, { band: ex.curveBand, shortZh: ex.shortZh }).includes('<svg'), `Invalid Adductor rehab SVG for ${exId}`);
+}
+for (const lvl of [0.10, 0.36, 0.62, 0.88]) {
+  for (const injId of [null, 'placAvulsion', 'adductorLongusProx', 'pubicOsteitis']) {
+    assert.ok(renderAddAxialCrossSectionSvg(lvl, injId, null, 2).includes('<svg'), `Invalid Adductor axial SVG at ${lvl}/${injId}`);
+  }
+}
+for (const inj of ADD_INJURY_PATTERNS) {
+  for (const g of [1, 2, 3, 4]) {
+    const html = renderAddRtsTimelineSvg(inj, g);
+    assert.ok(html.includes('<svg') || html.includes('rts-redirect-box'), `Invalid Adductor RTS markup for ${inj.id} G${g}`);
+  }
+}
+assert.ok(renderAddRtsComparisonSvg('adductorLongusProx').includes('<svg'), 'Invalid Adductor RTS comparison SVG');
+
+// 8d. Headless Three.js 3D Adductor Rig Verification (8 poses, constant AL tendon, belly excursion, PLAC avulsion gap, 0 NaNs)
+const adScene = new THREE.Scene();
+const adRoot = new THREE.Group();
+adScene.add(adRoot);
+const adPel = buildPelvis(mats);
+const adFem = buildFemur(mats);
+const adPat = buildPatella(mats);
+const adTib = buildTibiaAndFibula(mats);
+adRoot.add(adPel.group, adFem.group);
+adFem.group.rotation.order = 'XZY';
+adFem.group.add(adPat.group, adTib.group);
+adTib.group.position.copy(adFem.anchors.kneeCenter);
+assert.ok(adPel.parts.pubicSymphysis, 'Pubic symphysis fibrocartilage disc must be exported on pelvis');
+
+const adPN = {
+  pubicSymCenter: mkProbe(adPel.group, 1.02, -0.18, 0.39),
+  pubicCrestAnt: mkProbe(adPel.group, 0.84, -0.16, 0.44),
+  pubicTubercle: mkProbe(adPel.group, 0.72, -0.10, 0.46),
+  asis: mkProbe(adPel.group, 0.14, 0.88, 0.56),
+  pectinealLine: mkProbe(adPel.group, 0.52, -0.02, 0.28),
+  pubicInfRamus: mkProbe(adPel.group, 0.86, -0.48, 0.20),
+  ischialRamusAdductor: mkProbe(adPel.group, 0.62, -0.58, -0.06),
+  rectusAbdTop: mkProbe(adPel.group, 0.88, 1.25, 0.46),
+  ilio: mkProbe(adPel.group, 0.42, 0.92, -0.02),
+};
+const adFN = {
+  lt: mkProbe(adFem.group, -0.22, -0.58, -0.14),
+  pectinealFemur: mkProbe(adFem.group, -0.14, -0.92, -0.10),
+  lineaAsperaProx: mkProbe(adFem.group, -0.16, -1.42, -0.14),
+  lineaAsperaMid: mkProbe(adFem.group, -0.15, -2.30, -0.14),
+  lineaAsperaDist: mkProbe(adFem.group, -0.13, -3.22, -0.14),
+  adductorTubercle: mkProbe(adFem.group, 0.18, -3.90, -0.08),
+};
+const adTN = {
+  pes: mkProbe(adTib.group, 0.21, -0.58, 0.06),
+};
+
+const addSys = buildAdductorSystem(mats);
+adScene.add(addSys.root);
+
+const addTestPoses = [
+  { key: 'neutral', hip: 0, knee: 5, abd: 0, er: 0, inj: null, grade: 2, clin: false, proc: 'groinExamDoha', cProg: 0 },
+  { key: 'squeeze45', hip: 45, knee: 90, abd: -4, er: 0, inj: null, grade: 2, clin: false, proc: 'groinExamDoha', cProg: 0 },
+  { key: 'acuteStretch', hip: -8, knee: 10, abd: 42, er: 25, inj: 'adductorLongusProx', grade: 3, clin: false, proc: 'groinExamDoha', cProg: 0 },
+  { key: 'deepWideSquat', hip: 92, knee: 100, abd: 28, er: 20, inj: null, grade: 2, clin: false, proc: 'groinExamDoha', cProg: 0 },
+  { key: 'placG4', hip: 4, knee: 10, abd: 18, er: 10, inj: 'placAvulsion', grade: 4, clin: false, proc: 'groinExamDoha', cProg: 0 },
+  { key: 'dohaExam', hip: 45, knee: 90, abd: 0, er: 0, inj: null, grade: 2, clin: true, proc: 'groinExamDoha', cProg: 0.38 },
+  { key: 'placCareOpen', hip: 0, knee: 10, abd: 6, er: 0, inj: null, grade: 4, clin: true, proc: 'placAvulsionCare', cProg: 0.18 },
+  { key: 'placCareHealed', hip: 0, knee: 10, abd: 0, er: 0, inj: null, grade: 4, clin: true, proc: 'placAvulsionCare', cProg: 0.90 },
+];
+
+const adMetrics = {};
+for (const tc of addTestPoses) {
+  adPel.group.rotation.x = 0;
+  adFem.group.rotation.x = -tc.hip * DEG2RAD;
+  adFem.group.rotation.z = -tc.abd * DEG2RAD;
+  adFem.group.rotation.y = -tc.er * DEG2RAD;
+  adTib.group.rotation.x = tc.knee * DEG2RAD;
+  adScene.updateMatrixWorld(true);
+
+  const wp = (o) => o.getWorldPosition(new THREE.Vector3());
+  const fq = adFem.group.getWorldQuaternion(new THREE.Quaternion());
+  const anchors = {
+    pubicSymCenterWorld: wp(adPN.pubicSymCenter),
+    pubicCrestAntWorld: wp(adPN.pubicCrestAnt),
+    pubicTubercleWorld: wp(adPN.pubicTubercle),
+    asisWorld: wp(adPN.asis),
+    pectinealLineWorld: wp(adPN.pectinealLine),
+    pubicInfRamusWorld: wp(adPN.pubicInfRamus),
+    ischialRamusAdductorWorld: wp(adPN.ischialRamusAdductor),
+    rectusAbdTopWorld: wp(adPN.rectusAbdTop),
+    iliopsoasOrigWorld: wp(adPN.ilio),
+    lesserTrochWorld: wp(adFN.lt),
+    pectinealFemurWorld: wp(adFN.pectinealFemur),
+    lineaAsperaProxWorld: wp(adFN.lineaAsperaProx),
+    lineaAsperaMidWorld: wp(adFN.lineaAsperaMid),
+    lineaAsperaDistWorld: wp(adFN.lineaAsperaDist),
+    adductorTubercleWorld: wp(adFN.adductorTubercle),
+    pesAnserinusWorld: wp(adTN.pes),
+    thighMedialAxisWorld: new THREE.Vector3(1, 0, 0).applyQuaternion(fq),
+    thighAnteriorAxisWorld: new THREE.Vector3(0, 0, 1).applyQuaternion(fq),
+  };
+
+  updateAdductorSystem(addSys, anchors, {
+    activeInjuryId: tc.inj,
+    injuryGrade: tc.grade,
+    clinicalActive: tc.clin,
+    clinicalProcedure: tc.proc,
+    clinicalProgress: tc.cProg,
+    axialLevel: 0.32,
+  });
+
+  adScene.traverse((obj) => {
+    if (obj.isMesh && obj.geometry) {
+      const pos = obj.geometry.attributes.position;
+      for (let i = 0; i < pos.array.length; i++) {
+        assert.ok(Number.isFinite(pos.array[i]), `Non-finite adductor vertex at ${tc.key}`);
+      }
+    }
+  });
+
+  const tendStart = ringCentroid(addSys.layers.alProxTendon.geometry.attributes.position, 10, 0);
+  const alTendLen = measureTubeCenterlineLen(addSys.layers.alProxTendon, 14, 10);
+  const alBellyLen = measureTubeCenterlineLen(addSys.layers.alBelly, 24, 14);
+  const alMidRad = measureRingRadius(addSys.layers.alBelly, 14, 12);
+  const gapDist = tendStart.distanceTo(anchors.pubicCrestAntWorld.clone().addScaledVector(anchors.thighAnteriorAxisWorld, 0.03));
+  adMetrics[tc.key] = { alTendLen, alBellyLen, alMidRad, gapDist };
+}
+
+const alExcursionKeys = ['neutral', 'squeeze45', 'acuteStretch', 'deepWideSquat'];
+const alTendVar = spanRatio(alExcursionKeys.map((k) => adMetrics[k].alTendLen), adMetrics.neutral.alTendLen);
+assert.ok(alTendVar <= 0.10, `AL proximal tendon varied too much: ${(alTendVar * 100).toFixed(1)}%`);
+assert.ok(adMetrics.acuteStretch.alBellyLen > adMetrics.squeeze45.alBellyLen + 0.35, `AL belly must lengthen from squeeze45 (${adMetrics.squeeze45.alBellyLen.toFixed(2)}) to acuteStretch (${adMetrics.acuteStretch.alBellyLen.toFixed(2)})`);
+assert.ok(adMetrics.squeeze45.alMidRad > adMetrics.acuteStretch.alMidRad, 'AL belly must bulge when shortened');
+assert.ok(adMetrics.placG4.gapDist > 0.25, `PLAC G4 avulsion gap too small (${adMetrics.placG4.gapDist.toFixed(3)})`);
+assert.ok(adMetrics.placCareOpen.gapDist > 0.25 && adMetrics.placCareHealed.gapDist < 0.06, `PLAC care gap closure failed (${adMetrics.placCareOpen.gapDist.toFixed(3)} → ${adMetrics.placCareHealed.gapDist.toFixed(3)})`);
+assert.ok(addSys.layers.placAnchor.visible === true && addSys.layers.placSuture.visible === true, 'PLAC anchor/suture must be visible at placCareHealed');
+
+console.log(
+  `✓ Adductor 3D rig verified across ${addTestPoses.length} poses: AL belly ${adMetrics.squeeze45.alBellyLen.toFixed(2)}→${adMetrics.acuteStretch.alBellyLen.toFixed(2)}, ` +
+    `AL proximal tendon near-constant (${(alTendVar * 100).toFixed(1)}%), PLAC avulsion gap (${adMetrics.placCareOpen.gapDist.toFixed(2)}→${adMetrics.placCareHealed.gapDist.toFixed(2)})`
+);
+console.log(
+  `✓ AL strict zero-knee-lever invariance, Neumann 2010 sagittal torque inversion (${neuFlex.muscles.adductorLongus.hipSagittalMaCm}→${neuExt.muscles.adductorLongus.hipSagittalMaCm} cm), ` +
+    `5 movements, 6 active-adult rehab drills, Doha 5 entities, PLAC 6-type & 16 Adductor citations (total ${Object.keys(ALL_REFERENCES).length} refs) verified\n`
+);
 console.log('ALL CHECKS PASSED SUCCESSFULLY.');

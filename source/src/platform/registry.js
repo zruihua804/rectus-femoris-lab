@@ -57,14 +57,32 @@ export const PLATFORM_MODULES_META = [
       { id: 'clinical', label: '修复与超声' },
     ],
   },
+  {
+    id: 'adductor',
+    status: 'live',
+    code: 'AD',
+    accent: '#ec4899',
+    shortZh: '内收肌',
+    regionZh: '大腿内侧与腹股沟 · 长收肌/PLAC/Doha 五大实体',
+    titleZh: '内收肌与运动性腹股沟痛实验室 (Adductor & Groin Pain Lab)',
+    summaryZh: '面向大众运动人群（非职业运动员）：独立呈现长收肌（近端腱+扇形肌腹）、PLAC 耻骨前复合体、深层内收肌、双关节股薄肌与腹股沟鉴别层；整合 Aspetar 2026、Doha 共识、Neumann 矢状面力矩反转、红旗筛查及居家渐进康复（45°夹球至哥本哈根内收）。',
+    highlights: ['长收肌 + PLAC 复合体', 'Doha 五实体 + 红旗筛查', 'Neumann 矢状面力矩反转', '大众分级康复 (45°夹球→CAE)'],
+    quickModes: [
+      { id: 'anatomy', label: '解剖分层' },
+      { id: 'biomech', label: '力学与反转' },
+      { id: 'injury', label: 'Doha 与 PLAC' },
+      { id: 'rehab', label: '大众康复' },
+      { id: 'clinical', label: '查体与评估' },
+    ],
+  },
 ];
 
 export const PLANNED_EXPANSION_SLOTS = [
   {
-    id: 'adductorLongus',
+    id: 'ankleLigament',
     code: 'AL',
-    titleZh: '长收肌 / 内收肌群 (规划中)',
-    descZh: '后续可接入耻骨联合腱板、内收肌拉伤与运动员腹股沟痛评估模块。',
+    titleZh: '踝外侧韧带与不稳 (规划中)',
+    descZh: '后续可接入 ATFL/CFL 韧带复合体、急性踝扭伤分级与本体感觉阶梯康复模块。',
   },
   {
     id: 'glutealHip',

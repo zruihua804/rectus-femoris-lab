@@ -10,6 +10,7 @@ import { LowerLimbViewer } from '../core/viewerShell.js';
 import { createRectusFemorisModule } from '../modules/rectusFemoris/index.js';
 import { createHamstringModule } from '../modules/hamstring/index.js';
 import { createCalfModule } from '../modules/calf/index.js';
+import { createAdductorModule } from '../modules/adductor/index.js';
 import { ALL_REFERENCES, getAllReferenceCount } from './references.js';
 import { PLANNED_EXPANSION_SLOTS, PLATFORM_MODULES_META } from './registry.js';
 
@@ -17,6 +18,7 @@ const MODULE_LABEL_ZH = {
   rectusFemoris: '股直肌',
   hamstring: '腘绳肌',
   calf: '小腿三头肌',
+  adductor: '内收肌/腹股沟',
 };
 
 function formatAuthorShort(authors, year) {
@@ -52,6 +54,7 @@ export function bootstrapPlatform() {
     rectusFemoris: createRectusFemorisModule(),
     hamstring: createHamstringModule(),
     calf: createCalfModule(),
+    adductor: createAdductorModule(),
   };
 
   let activeModule = null;
@@ -71,6 +74,7 @@ export function bootstrapPlatform() {
   function lookupAnatomyInfo(id) {
     return (
       activeModule?.getAnatomyInfo(id) ||
+      modules.adductor.getAnatomyInfo(id) ||
       modules.calf.getAnatomyInfo(id) ||
       modules.hamstring.getAnatomyInfo(id) ||
       modules.rectusFemoris.getAnatomyInfo(id) ||
@@ -326,7 +330,10 @@ export function bootstrapPlatform() {
     const items = Object.values(ALL_REFERENCES).filter((r) => {
       if (refModuleFilter === 'shared' && r.modules.length < 2) return false;
       if (
-        (refModuleFilter === 'rectusFemoris' || refModuleFilter === 'hamstring' || refModuleFilter === 'calf') &&
+        (refModuleFilter === 'rectusFemoris' ||
+          refModuleFilter === 'hamstring' ||
+          refModuleFilter === 'calf' ||
+          refModuleFilter === 'adductor') &&
         !r.modules.includes(refModuleFilter)
       ) {
         return false;
@@ -556,6 +563,7 @@ export function bootstrapPlatform() {
     }
     if (norm === 'rectus-femoris' || norm === 'rf') return 'rectusFemoris';
     if (norm === 'hs' || norm === 'hamstrings') return 'hamstring';
+    if (norm === 'groin' || norm === 'al' || norm === 'adductor-longus' || norm === 'adductors' || norm === 'plac') return 'adductor';
     return null;
   };
   let startModule = 'rectusFemoris';

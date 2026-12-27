@@ -146,6 +146,7 @@ export class LowerLimbViewer {
 
     this.pelvisGroup = this.pelvisBuilt.group;
     this.femurGroup = this.femurBuilt.group;
+    this.femurGroup.rotation.order = 'XZY';
     this.patellaGroup = this.patellaBuilt.group;
     this.tibiaGroup = this.tibiaBuilt.group;
 
@@ -188,6 +189,12 @@ export class LowerLimbViewer {
       // Posterior femoral condyle origins for Gastrocnemius MG / LG
       medFemCondylePost: this._makeProbe(this.femurGroup, 0.15, -3.92, -0.28),
       latFemCondylePost: this._makeProbe(this.femurGroup, -0.34, -3.92, -0.28),
+      // Medial thigh / Adductor insertions along linea aspera & adductor tubercle
+      pectinealFemur: this._makeProbe(this.femurGroup, -0.06, -0.82, -0.08),
+      lineaAsperaProx: this._makeProbe(this.femurGroup, -0.08, -1.35, -0.14),
+      lineaAsperaMid: this._makeProbe(this.femurGroup, -0.10, -2.35, -0.14),
+      lineaAsperaDist: this._makeProbe(this.femurGroup, -0.11, -3.28, -0.12),
+      adductorTubercle: this._makeProbe(this.femurGroup, 0.22, -3.88, -0.02),
     };
 
     this.pelvisProbeNodes = {
@@ -204,6 +211,15 @@ export class LowerLimbViewer {
       sciaticNotch: this._makeProbe(this.pelvisGroup, -0.08, -0.20, -0.44),
       gluteMaxOrig: this._makeProbe(this.pelvisGroup, 0.18, 0.82, -0.56),
       adductorOrig: this._makeProbe(this.pelvisGroup, 0.62, -0.52, -0.06),
+      // Anterior pubic / PLAC / inguinal landmarks for Adductor & Groin Pain Lab
+      pubicSymCenter: this._makeProbe(this.pelvisGroup, 1.02, -0.18, 0.40),
+      pubicCrestAnt: this._makeProbe(this.pelvisGroup, 0.86, -0.08, 0.44),
+      pubicTubercle: this._makeProbe(this.pelvisGroup, 0.78, -0.06, 0.41),
+      asisNode: this._makeProbe(this.pelvisGroup, -0.06, 1.22, 0.54),
+      pectinealLine: this._makeProbe(this.pelvisGroup, 0.46, 0.02, 0.30),
+      pubicInfRamus: this._makeProbe(this.pelvisGroup, 0.84, -0.42, 0.18),
+      ischialRamusAdductor: this._makeProbe(this.pelvisGroup, 0.62, -0.56, -0.02),
+      rectusAbdTop: this._makeProbe(this.pelvisGroup, 0.90, 1.48, 0.32),
     };
 
     this.patellaProbes = {
@@ -254,6 +270,8 @@ export class LowerLimbViewer {
     this.scene.add(this.rehabPosture.romanChairGroup);
     this.scene.add(this.rehabPosture.bandMesh);
     this.scene.add(this.rehabPosture.bandAnchorMarker);
+    this.scene.add(this.rehabPosture.squeezeBallMesh);
+    this.scene.add(this.rehabPosture.copenhagenBenchMesh);
     this.setRehabPostureVisible(false);
   }
 
@@ -324,6 +342,7 @@ export class LowerLimbViewer {
     reg('acetabularRim', this.pelvisBuilt.parts.acetabularRim.meshes, this.pelvisBuilt.parts.acetabularRim.materials);
     reg('ischialTuberosity', this.pelvisBuilt.parts.ischialTuberosity.meshes, this.pelvisBuilt.parts.ischialTuberosity.materials);
     reg('sacrotuberousLig', this.pelvisBuilt.parts.sacrotuberousLig.meshes, this.pelvisBuilt.parts.sacrotuberousLig.materials);
+    reg('pubicSymphysis', this.pelvisBuilt.parts.pubicSymphysis.meshes, this.pelvisBuilt.parts.pubicSymphysis.materials);
     reg('femur', [this.femurGroup], [this.femurBuilt.material, ...this.femurBuilt.extraMaterials]);
     reg('patella', [this.patellaGroup], [this.patellaBuilt.material]);
     reg('tibia', this.tibiaBuilt.parts.tibia.meshes, this.tibiaBuilt.parts.tibia.materials);
@@ -339,7 +358,7 @@ export class LowerLimbViewer {
   }
 
   getBoneIds() {
-    const base = ['pelvis', 'aiis', 'acetabularRim', 'ischialTuberosity', 'sacrotuberousLig', 'femur', 'patella', 'tibia', 'fibularHead'];
+    const base = ['pelvis', 'aiis', 'acetabularRim', 'ischialTuberosity', 'sacrotuberousLig', 'pubicSymphysis', 'femur', 'patella', 'tibia', 'fibularHead'];
     if (this.activePlugin?.showAnkleSkeleton) base.push('calcaneus', 'footSkeleton');
     return base;
   }
@@ -580,19 +599,25 @@ export class LowerLimbViewer {
         mode === 'calfStepFloor' ||
         mode === 'splitFloor' ||
         mode === 'gliderFloor' ||
+        mode === 'adductorFloor' ||
         mode === 'standingBandRear' ||
         mode === 'standingBandFloor';
       rp.standingFloorGroup.visible = show && isStand;
       rp.calfStepBox.visible = show && mode === 'calfStepFloor';
       rp.splitSupportProp.visible = show && mode === 'splitFloor';
-      rp.gliderDiscMesh.visible = show && mode === 'gliderFloor';
+      rp.gliderDiscMesh.visible = show && (mode === 'gliderFloor' || mode === 'adductorFloor');
       const isSupine =
         mode === 'supineMat' ||
         mode === 'bridgeMat' ||
         mode === 'sliderMat' ||
         mode === 'hipThrustBench' ||
-        mode === 'plankMat';
+        mode === 'plankMat' ||
+        mode === 'squeezeMat' ||
+        mode === 'sideLyingMat' ||
+        mode === 'copenhagenBench';
       rp.supineMatGroup.visible = show && isSupine;
+      rp.squeezeBallMesh.visible = show && mode === 'squeezeMat';
+      rp.copenhagenBenchMesh.visible = show && mode === 'copenhagenBench';
       rp.bridgeBoxMesh.visible = show && mode === 'bridgeMat';
       rp.supineSliderDisc.visible = show && mode === 'sliderMat';
       rp.hipThrustBench.visible = show && mode === 'hipThrustBench';
@@ -612,16 +637,21 @@ export class LowerLimbViewer {
     this.state.poseExtra = poseExtra || { bodyLeanDeg: 0, verticalLift: 0 };
     if (moduleStatePatch) Object.assign(this.state.moduleState, moduleStatePatch);
 
-    const { hipFlexDeg = 0, kneeFlexDeg = 5, pelvicTiltDeg = 0 } = this.state.pose;
+    const { hipFlexDeg = 0, kneeFlexDeg = 5, pelvicTiltDeg = 0, hipAbdDeg = 0, hipExtRotDeg = 0 } = this.state.pose;
     const bodyLeanDeg = this.state.poseExtra.bodyLeanDeg || 0;
     const leftHipDeg = this.state.poseExtra.leftHipFlexDeg ?? hipFlexDeg;
     const leftKneeDeg = this.state.poseExtra.leftKneeFlexDeg ?? kneeFlexDeg;
+    const leftHipAbdDeg = this.state.poseExtra.leftHipAbdDeg ?? hipAbdDeg;
 
+    this.limbPoseRoot.rotation.order = 'ZYX';
     this.limbPoseRoot.rotation.x = bodyLeanDeg * DEG2RAD;
+    this.limbPoseRoot.rotation.z = (this.state.poseExtra.bodyRollDeg || 0) * DEG2RAD;
     this.limbPoseRoot.position.set(0, this.state.poseExtra.verticalLift || 0, this.state.poseExtra.offsetZ || 0);
 
     this.pelvisGroup.rotation.x = pelvicTiltDeg * DEG2RAD;
     this.femurGroup.rotation.x = -hipFlexDeg * DEG2RAD;
+    this.femurGroup.rotation.z = -(hipAbdDeg || 0) * DEG2RAD;
+    this.femurGroup.rotation.y = -(hipExtRotDeg || 0) * DEG2RAD;
     this.tibiaGroup.rotation.x = kneeFlexDeg * DEG2RAD;
     if (this.ankleGroup) {
       // Positive ankleDeg = Dorsiflexion (toes UP, calcaneus DOWN -> calf stretch)
@@ -641,7 +671,9 @@ export class LowerLimbViewer {
 
     const rp = this.rehabPosture;
     if (rp) {
+      rp.leftHipGroup.rotation.order = 'XZY';
       rp.leftHipGroup.rotation.x = -leftHipDeg * DEG2RAD;
+      rp.leftHipGroup.rotation.z = (leftHipAbdDeg || 0) * DEG2RAD;
       rp.leftShinGroup.rotation.x = leftKneeDeg * DEG2RAD;
 
       if (this.state.poseExtra.kneelingFeet) {
@@ -832,6 +864,19 @@ export class LowerLimbViewer {
         const shoulderW = rp.shoulderBackProbe.getWorldPosition(new THREE.Vector3());
         rp.plankForearmPad.position.set(1.02, -0.73, shoulderW.z);
       }
+      if (mode === 'squeezeMat') {
+        const rKneeW = this.tibiaGroup.getWorldPosition(new THREE.Vector3());
+        const lKneeW = rp.leftShinGroup.getWorldPosition(new THREE.Vector3());
+        rp.squeezeBallMesh.position.copy(rKneeW.clone().lerp(lKneeW, 0.5));
+      }
+      if (mode === 'copenhagenBench') {
+        const rKneeW = this.tibiaGroup.getWorldPosition(new THREE.Vector3());
+        rp.copenhagenBenchMesh.position.set(rKneeW.x, -0.20, rKneeW.z);
+      }
+      if (mode === 'adductorFloor') {
+        const lFootW = rp.leftFootSoleProbe.getWorldPosition(new THREE.Vector3());
+        rp.gliderDiscMesh.position.set(lFootW.x, -7.97, lFootW.z);
+      }
       if (mode === 'romanChair45') {
         const ankleW = rp.rightAnkleProbe.getWorldPosition(new THREE.Vector3());
         rp.romanFootGroup.position.set(1.02, ankleW.y - 0.12, ankleW.z - 0.08);
@@ -903,6 +948,20 @@ export class LowerLimbViewer {
       // Calf / Ankle / Calcaneus anchors
       medFemCondylePostWorld: this._worldPos(this.femurProbeNodes.medFemCondylePost),
       latFemCondylePostWorld: this._worldPos(this.femurProbeNodes.latFemCondylePost),
+      // Adductor / Groin / PLAC anchors
+      pubicSymCenterWorld: this._worldPos(this.pelvisProbeNodes.pubicSymCenter),
+      pubicCrestAntWorld: this._worldPos(this.pelvisProbeNodes.pubicCrestAnt),
+      pubicTubercleWorld: this._worldPos(this.pelvisProbeNodes.pubicTubercle),
+      asisWorld: this._worldPos(this.pelvisProbeNodes.asisNode),
+      pectinealLineWorld: this._worldPos(this.pelvisProbeNodes.pectinealLine),
+      pubicInfRamusWorld: this._worldPos(this.pelvisProbeNodes.pubicInfRamus),
+      ischialRamusAdductorWorld: this._worldPos(this.pelvisProbeNodes.ischialRamusAdductor),
+      rectusAbdTopWorld: this._worldPos(this.pelvisProbeNodes.rectusAbdTop),
+      pectinealFemurWorld: this._worldPos(this.femurProbeNodes.pectinealFemur),
+      lineaAsperaProxWorld: this._worldPos(this.femurProbeNodes.lineaAsperaProx),
+      lineaAsperaMidWorld: this._worldPos(this.femurProbeNodes.lineaAsperaMid),
+      lineaAsperaDistWorld: this._worldPos(this.femurProbeNodes.lineaAsperaDist),
+      adductorTubercleWorld: this._worldPos(this.femurProbeNodes.adductorTubercle),
       soleusFibHeadWorld: this._worldPos(this.tibiaProbes.soleusFibHead),
       soleusTibLineWorld: this._worldPos(this.tibiaProbes.soleusTibLine),
       soleusMidPostWorld: this._worldPos(this.tibiaProbes.soleusMidPost),

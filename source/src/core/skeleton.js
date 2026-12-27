@@ -159,6 +159,13 @@ export function buildPelvis(mats) {
   tagAnatomy(ghostGroup, 'pelvis');
   group.add(ghostGroup);
 
+  // Pubic Symphysis Fibrocartilage Disc (key midline landmark for PLAC & pubic-related groin pain)
+  const pubicDiscMat = mats.pubicDiscMat.clone();
+  const pubicSymphysis = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.28, 0.22), pubicDiscMat);
+  pubicSymphysis.position.set(1.02, -0.18, 0.39);
+  tagAnatomy(pubicSymphysis, 'pubicSymphysis');
+  group.add(pubicSymphysis);
+
   const anchors = {
     aiisOrigin: new THREE.Vector3(0.06, 0.42, 0.51),
     acetabBack: new THREE.Vector3(-0.18, 0.25, -0.16),
@@ -183,6 +190,7 @@ export function buildPelvis(mats) {
       acetabularRim: { meshes: [acetabulum, supraRim], materials: [acetabBoneMat] },
       ischialTuberosity: { meshes: [ischialGroup], materials: [ischialBoneMat] },
       sacrotuberousLig: { meshes: [sacLigMesh], materials: [sacLigMat] },
+      pubicSymphysis: { meshes: [pubicSymphysis], materials: [pubicDiscMat] },
     },
   };
 }
@@ -257,6 +265,13 @@ export function buildFemur(mats) {
 
   tagAnatomy(group, 'femur');
 
+  // Pubic Symphysis Fibrocartilage Disc (key midline landmark for PLAC & pubic-related groin pain)
+  const pubicDiscMat = mats.pubicDiscMat.clone();
+  const pubicSymphysis = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.28, 0.22), pubicDiscMat);
+  pubicSymphysis.position.set(1.02, -0.18, 0.39);
+  tagAnatomy(pubicSymphysis, 'pubicSymphysis');
+  group.add(pubicSymphysis);
+
   const anchors = {
     kneeCenter,
     lesserTrochanter: new THREE.Vector3(-0.22, -0.58, -0.14),
@@ -284,6 +299,13 @@ export function buildPatella(mats) {
   group.add(apex);
 
   tagAnatomy(group, 'patella');
+
+  // Pubic Symphysis Fibrocartilage Disc (key midline landmark for PLAC & pubic-related groin pain)
+  const pubicDiscMat = mats.pubicDiscMat.clone();
+  const pubicSymphysis = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.28, 0.22), pubicDiscMat);
+  pubicSymphysis.position.set(1.02, -0.18, 0.39);
+  tagAnatomy(pubicSymphysis, 'pubicSymphysis');
+  group.add(pubicSymphysis);
 
   const anchors = {
     superiorBaseLocal: new THREE.Vector3(0, 0.21, 0.01),
@@ -364,6 +386,13 @@ export function buildTibiaAndFibula(mats) {
 
   tagAnatomy(fibHeadGroup, 'fibularHead');
   group.add(fibHeadGroup);
+
+  // Pubic Symphysis Fibrocartilage Disc (key midline landmark for PLAC & pubic-related groin pain)
+  const pubicDiscMat = mats.pubicDiscMat.clone();
+  const pubicSymphysis = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.28, 0.22), pubicDiscMat);
+  pubicSymphysis.position.set(1.02, -0.18, 0.39);
+  tagAnatomy(pubicSymphysis, 'pubicSymphysis');
+  group.add(pubicSymphysis);
 
   const anchors = {
     tibialTuberosityLocal: new THREE.Vector3(0.01, -0.55, 0.29),
@@ -664,6 +693,15 @@ export function buildWholeBodyPostureLayer(mats) {
   seatedKneeLoadPad.position.set(1.02, 0.35, 3.90);
   seatedCalfBench.add(seatedKneeLoadPad);
 
+  // Adductor & Groin Lab Rehab Props (Supine 45° Squeeze Ball & Copenhagen Side-Lying Bench)
+  const squeezeBallMesh = new THREE.Mesh(new THREE.SphereGeometry(0.42, 18, 14), mats.squeezeBallMat.clone());
+  squeezeBallMesh.position.set(1.02, 1.5, 2.5);
+  squeezeBallMesh.visible = false;
+
+  const copenhagenBenchMesh = new THREE.Mesh(new THREE.BoxGeometry(1.7, 1.35, 3.2), matAccentMat);
+  copenhagenBenchMesh.position.set(-2.5, -0.12, 0.0);
+  copenhagenBenchMesh.visible = false;
+
   // Seated Reclined Leg Extension Bench
   const benchGroup = new THREE.Group();
   const seatPad = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.22, 4.4), matSurfaceMat);
@@ -781,6 +819,8 @@ export function buildWholeBodyPostureLayer(mats) {
     seatedCalfBench,
     seatedCalfStep: scStep,
     seatedKneeLoadPad,
+    squeezeBallMesh,
+    copenhagenBenchMesh,
     benchGroup,
     backrestPivot,
     supineMatGroup,
