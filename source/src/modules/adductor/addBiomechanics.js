@@ -262,7 +262,7 @@ export function evaluateAddRehabExerciseAt(exerciseId, progress01, opts = {}) {
         propMode: 'sideLyingMat',
         bodyRollDeg: -90,
         bodyLeanDeg: 0,
-        verticalLift: 0.25,
+        verticalLift: 0.48,
         leftHipFlexDeg: 25,
         leftKneeFlexDeg: 55,
         leftHipAbdDeg: 18,

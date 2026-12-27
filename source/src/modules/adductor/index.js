@@ -854,9 +854,9 @@ export function createAdductorModule() {
     renderMiniTelemetryHtml() {
       const b = state.currentBio;
       return `
-        <div class="tele-row"><span>外展 / 髋屈</span><strong style="color:var(--accent)">${Math.round(b.pose.hipAbdDeg)}° / ${Math.round(b.pose.hipFlexDeg)}°</strong></div>
-        <div class="tele-row"><span>AL ${b.muscles.adductorLongus.mtuDeltaPct > 0 ? '+' : ''}${b.muscles.adductorLongus.mtuDeltaPct}%</span><span>GRA ${b.muscles.gracilis.mtuDeltaPct > 0 ? '+' : ''}${b.muscles.gracilis.mtuDeltaPct}%</span></div>
-        <div class="tele-row"><span>PLAC 张力</span><strong style="color:var(--emerald)">${b.placTensionIdx}/100</strong></div>
+        <div class="tele-row" style="gap:10px;"><span>外展 / 髋屈</span><strong style="color:var(--accent)">${Math.round(b.pose.hipAbdDeg)}° / ${Math.round(b.pose.hipFlexDeg)}°</strong></div>
+        <div class="tele-row" style="gap:10px;"><span>AL ${b.muscles.adductorLongus.mtuDeltaPct > 0 ? '+' : ''}${b.muscles.adductorLongus.mtuDeltaPct}%</span><span>GRA ${b.muscles.gracilis.mtuDeltaPct > 0 ? '+' : ''}${b.muscles.gracilis.mtuDeltaPct}%</span></div>
+        <div class="tele-row" style="gap:10px;"><span>PLAC 张力</span><strong style="color:var(--emerald)">${b.placTensionIdx}/100</strong></div>
         <div class="tele-badge">${b.torqueRoleZh}</div>
       `;
     },
