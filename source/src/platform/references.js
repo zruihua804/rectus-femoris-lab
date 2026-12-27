@@ -1,7 +1,7 @@
 /**
  * platform/references.js
  * Unified primary medical literature registry merging Rectus Femoris (39),
- * Hamstring (31), Calf / Triceps Surae (28), and Adductor / Groin Pain (16)
+ * Hamstring (31), Calf / Triceps Surae (28), and Adductor / Groin Pain (18)
  * verified references with module provenance tagging.
  */
 import { REFERENCES as RF_REFERENCES } from '../modules/rectusFemoris/rfClinicalData.js';

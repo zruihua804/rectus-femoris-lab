@@ -10,9 +10,15 @@ import {
   ADD_CLINICAL_PROCEDURES,
   ADD_INJURY_PATTERNS,
   DOHA_ENTITIES,
+  DOHA_EXAM_MATRIX,
+  GROIN_IMAGING_MODALITIES,
   GROIN_RED_FLAGS,
+  INTERVENTION_SAFETY_RULES,
   MRI_AL_TYPES,
+  MRI_CLEFT_SIGNS,
   PLAC_CLASSIFICATION,
+  POST_DOHA_PRINCIPLES,
+  PUBIC_APOPHYSIS_STAGES,
 } from './addClinicalData.js';
 import {
   ADD_NEUTRAL_POSE,
@@ -22,6 +28,7 @@ import {
   solveAdductorBiomechanics,
 } from './addBiomechanics.js';
 import {
+  ADD_ASPETAR_KPIS,
   ADD_CAE_PROGRESSION_TABLE,
   ADD_DAILY_TRAFFIC_LIGHT,
   ADD_HAGOS_SELF_CHECK,
@@ -29,6 +36,8 @@ import {
   ADD_REHAB_META,
   ADD_REHAB_ORDER,
   ADD_REHAB_PHASES,
+  ADD_STRENGTH_STREAMS,
+  ADD_THREE_PILLARS,
 } from './addRehabData.js';
 import {
   ADD_VISUAL_PRESETS,
@@ -47,7 +56,7 @@ import {
 const ADD_LAYER_CONFIGS = [
   { key: 'bones', label: '骨盆 / 耻骨联合盘 / 股骨', color: '#99f6e4' },
   { key: 'adductorLongus', label: '长收肌 (近端腱 + 扇形肌腹)', color: '#ec4899' },
-  { key: 'plac', label: 'PLAC 耻骨前复合体 + 腹直肌远端', color: '#fef3c7' },
+  { key: 'plac', label: 'PLAC 复合体 (锥状肌/韧带/腹直肌)', color: '#fef3c7' },
   { key: 'deepAdductors', label: '深层内收 (耻骨肌/短收/大收肌)', color: '#f97316' },
   { key: 'gracilis', label: '股薄肌 (唯一双关节内收肌)', color: '#be185d' },
   { key: 'groinDiff', label: '鉴别层 (腹股沟韧带/髂腰肌/髋囊)', color: '#38bdf8' },
@@ -82,16 +91,18 @@ export function createAdductorModule() {
     showRedFlags: true,
     showPlacTable: false,
     showRtsOverview: false,
-    rehabPhaseId: 'phase1',
+    rehabPhaseId: 'foundation',
     rehabExerciseId: 'supineSqueeze45',
     rehabProgress: 0.50,
     rehabPlaying: true,
     rehabSpeed: 0.4,
     rehabShowBodyGuide: true,
     rehabParamVal: 45,
+    clinicalSubTab: 'exam', // 'exam' | 'imaging' | 'placCare'
+    imagingFocus: null,
     clinicalProcedure: 'groinExamDoha',
-    clinicalStepId: 'ge1_squeeze',
-    clinicalProgress: 0.12,
+    clinicalStepId: 'ge0_history',
+    clinicalProgress: 0.10,
     clinicalPlaying: false,
     axialLevel: 0.32,
     currentBio: solveAdductorBiomechanics(ADD_NEUTRAL_POSE),
@@ -130,7 +141,7 @@ export function createAdductorModule() {
   function switchMode(modeId) {
     state.activeMode = modeId;
     state.injuryMomentPlaying = false;
-    ctx.viewer.setModuleState({ activeInjuryId: null, clinicalActive: false });
+    ctx.viewer.setModuleState({ activeInjuryId: null, clinicalActive: false, imagingFocus: null });
     ctx.viewer.setRehabPostureVisible(false);
 
     if (modeId === 'anatomy') {
@@ -163,14 +174,25 @@ export function createAdductorModule() {
       applyRehabPose();
       ctx.viewer.setCameraPreset(ex.cameraPreset);
       ctx.syncCameraButtons(ex.cameraPreset);
-      ctx.setMobileSheetTitle('大众运动内收肌康复方案');
+      ctx.setMobileSheetTitle('康复实验室 · Aspetar 2026 六阶段');
     } else if (modeId === 'clinical') {
-      ctx.applyVisualPreset('placFocus');
-      ctx.viewer.setModuleState({ clinicalActive: true, clinicalProcedure: state.clinicalProcedure, clinicalProgress: state.clinicalProgress });
-      applyBio(solveAdductorBiomechanics({ hipFlexDeg: state.clinicalProcedure === 'groinExamDoha' && state.clinicalProgress < 0.25 ? 45 : 8, kneeFlexDeg: state.clinicalProcedure === 'groinExamDoha' && state.clinicalProgress < 0.25 ? 90 : 12, hipAbdDeg: 6 }));
+      if (state.clinicalSubTab === 'imaging') {
+        const focus = state.imagingFocus || 'obliquePlac';
+        state.imagingFocus = focus;
+        ctx.applyVisualPreset('dohaMap');
+        ctx.viewer.setModuleState({ clinicalActive: false, imagingFocus: focus });
+        applyBio(solveAdductorBiomechanics({ hipFlexDeg: 8, kneeFlexDeg: 10, hipAbdDeg: 8 }));
+      } else {
+        const procId = state.clinicalSubTab === 'placCare' ? 'placAvulsionCare' : 'groinExamDoha';
+        state.clinicalProcedure = procId;
+        state.imagingFocus = null;
+        ctx.applyVisualPreset('placFocus');
+        ctx.viewer.setModuleState({ clinicalActive: true, clinicalProcedure: procId, clinicalProgress: state.clinicalProgress, imagingFocus: null });
+        applyBio(solveAdductorBiomechanics({ hipFlexDeg: procId === 'groinExamDoha' && state.clinicalProgress >= 0.2 && state.clinicalProgress < 0.4 ? 45 : 8, kneeFlexDeg: procId === 'groinExamDoha' && state.clinicalProgress >= 0.2 && state.clinicalProgress < 0.4 ? 90 : 12, hipAbdDeg: 6 }));
+      }
       ctx.viewer.setCameraPreset('pubicClose');
       ctx.syncCameraButtons('pubicClose');
-      ctx.setMobileSheetTitle('Doha 查体与 PLAC 评估');
+      ctx.setMobileSheetTitle('Doha 查体与多模态影像');
     }
 
     ctx.syncPlaybackBar();
@@ -390,17 +412,29 @@ export function createAdductorModule() {
       const cc = ex.contrastControl;
       return `
         <div class="sec-card">
-          <div class="sec-title">大众运动人群内收肌康复框架（4 阶段）</div>
+          <div class="sec-title">康复实验室 · Aspetar 2026 六阶段循证路径</div>
           <p class="sec-sub" style="margin-bottom:6px;">${ADD_REHAB_META.frameworkNoteZh}</p>
-          <div class="rehab-phase-grid" style="grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;">
-            ${ADD_REHAB_PHASES.map((ph) => `
-              <button class="rehab-phase-btn ${ph.id === phase.id ? 'active' : ''}" style="--phase-color:${ph.color}" data-ad-rphase="${ph.id}">${ph.shortZh}</button>
+          <div style="display:grid;gap:4px;margin-bottom:7px;">
+            ${ADD_THREE_PILLARS.map((pl) => `
+              <div class="prog-axis-row" style="font-size:10.5px;">
+                <strong>${pl.titleZh}：</strong>${pl.descZh}
+              </div>
             `).join('')}
           </div>
-          <div class="callout-box" style="margin-top:7px;"><strong>${phase.titleZh}</strong><br/>${phase.focusZh}</div>
+          <div class="rehab-phase-grid" style="grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;">
+            ${ADD_REHAB_PHASES.map((ph) => `
+              <button class="rehab-phase-btn ${ph.id === phase.id ? 'active' : ''}" style="--phase-color:${ph.color};font-size:10.5px;padding:6px 4px;" data-ad-rphase="${ph.id}">${ph.shortZh}</button>
+            `).join('')}
+          </div>
+          <div class="callout-box" style="margin-top:7px;">
+            <strong>${phase.titleZh}</strong><br/>${phase.focusZh}
+            <div class="speed-pills" style="margin-top:5px;">
+              ${(phase.linkedExercises || []).map((eid) => `<button class="speed-pill" data-ad-rex="${eid}">联动：${ADD_REHAB_EXERCISES[eid]?.shortZh || eid}</button>`).join('')}
+            </div>
+          </div>
         </div>
         <div class="sec-card">
-          <div class="sec-title">6 个居家/健身房友好 3D 训练动作</div>
+          <div class="sec-title">6 个专业 3D 动作示意（全零穿模闭链求解）</div>
           <div class="btn-grid rehab-ex-grid-3">
             ${ADD_REHAB_ORDER.map((id) => `<button class="choice-btn ${id === ex.id ? 'active' : ''}" data-ad-rex="${id}">${ADD_REHAB_EXERCISES[id].shortZh}</button>`).join('')}
           </div>
@@ -411,8 +445,8 @@ export function createAdductorModule() {
           <h4 style="font-size:13px;margin:4px 0;">${ex.titleZh}</h4>
           <p class="sec-sub" style="margin-bottom:5px;">${ex.paperBasisZh}</p>
           <div class="callout-box emerald" style="margin-bottom:6px;font-size:11px;">
-            <strong>激活特点：</strong>${ex.emgNoteZh}<br/>
-            <strong>大众剂量：</strong>${ex.dosageZh}
+            <strong>激活与路径定位：</strong>${ex.emgNoteZh}<br/>
+            <strong>参考剂量：</strong>${ex.dosageZh}
           </div>
           <div class="acl-player-row" style="margin-bottom:6px;">
             <button id="ad-btn-rehab-play" class="play-btn">${state.rehabPlaying ? '⏸' : '▶'}</button>
@@ -421,7 +455,7 @@ export function createAdductorModule() {
           </div>
           <label class="layer-toggle" style="margin-bottom:6px;">
             <input type="checkbox" id="ad-chk-posture" ${state.rehabShowBodyGuide ? 'checked' : ''} />
-            <span>显示简化全身姿势与训练器械（软球/凳/弹力带）</span>
+            <span>显示简化全身姿势与训练器械（软球/镂空凳/弹力带/滑盘）</span>
           </label>
           <div class="slider-row">
             <div class="slider-label"><span>${cc.labelZh}</span><span class="slider-val" id="ad-val-rparam">${state.rehabParamVal}${cc.unit}</span></div>
@@ -444,63 +478,148 @@ export function createAdductorModule() {
           </div>
         </div>
         <div class="sec-card">
-          <div class="sec-title">Harøy 2019 哥本哈根内收 3 级渐进（大众改良）</div>
+          <div class="sec-title">Aspetar 2026 四大力量训练流</div>
+          <div style="display:grid;gap:4px;margin-bottom:8px;">
+            ${ADD_STRENGTH_STREAMS.map((st) => `
+              <div class="prog-axis-row" style="font-size:10.7px;">
+                <strong>${st.titleZh}</strong><br/>
+                <span style="color:var(--text-muted);">${st.descZh}</span>
+              </div>
+            `).join('')}
+          </div>
+          <div class="sec-title">每日与每周两次进阶 KPI（含门诊/大众替代）</div>
+          <div style="display:grid;gap:4px;margin-bottom:8px;">
+            ${ADD_ASPETAR_KPIS.map((k) => `
+              <div class="prog-axis-row" style="border-left:3px solid var(--accent);font-size:10.5px;">
+                <strong>${k.cadenceZh} · ${k.metricZh}</strong><br/>
+                标准：${k.thresholdZh}<br/>
+                <span style="color:var(--text-muted);">大众替代：${k.recNoteZh}</span>
+              </div>
+            `).join('')}
+          </div>
+          <div class="sec-title">Harøy 2019 哥本哈根内收 3 级渐进</div>
           <div style="display:grid;gap:4px;margin-bottom:8px;">
             ${ADD_CAE_PROGRESSION_TABLE.map((r) => `
-              <div class="prog-axis-row" style="font-size:10.8px;">
+              <div class="prog-axis-row" style="font-size:10.6px;">
                 <strong>${r.level}</strong> · ${r.leverZh}<br/>
                 <span style="color:var(--text-muted);">${r.doseZh}（${r.targetZh}）</span>
               </div>
             `).join('')}
           </div>
-          <div class="sec-title">日常疼痛红绿灯（0–10 NRS）</div>
+          <div class="sec-title">24 小时疼痛红绿灯（0–10 NRS）</div>
           <div style="display:grid;gap:4px;margin-bottom:8px;">
             ${ADD_DAILY_TRAFFIC_LIGHT.map((z) => `
-              <div class="prog-axis-row" style="border-left:3px solid ${z.color};font-size:10.8px;">
+              <div class="prog-axis-row" style="border-left:3px solid ${z.color};font-size:10.6px;">
                 <strong>${z.range} · ${z.labelZh}</strong>：${z.descZh}
               </div>
             `).join('')}
           </div>
           <div class="callout-box emerald" style="font-size:11px;">
-            <strong>大众回归运动自评清单（参考 HAGOS · Thorborg 2011）</strong>
+            <strong>回归自评清单（HAGOS · Thorborg 2011）</strong>
             <ul class="info-list" style="margin-top:4px;">${ADD_HAGOS_SELF_CHECK.map((x) => `<li>${x}</li>`).join('')}</ul>
           </div>
         </div>
       `;
     }
 
-    // Clinical mode
+    // Clinical & Imaging mode (3 sub-tabs: exam | imaging | placCare)
     const proc = ADD_CLINICAL_PROCEDURES[state.clinicalProcedure];
     const step = proc.steps.find((s) => s.id === state.clinicalStepId) || proc.steps[0];
     return `
       <div class="sec-card">
         <div class="seg-tabs">
-          <button class="seg-btn ${proc.id === 'groinExamDoha' ? 'active' : ''}" data-ad-proc="groinExamDoha">Doha 4 步床旁查体</button>
-          <button class="seg-btn ${proc.id === 'placAvulsionCare' ? 'active' : ''}" data-ad-proc="placAvulsionCare">PLAC 撕脱评估路径</button>
-        </div>
-        <p class="sec-sub" style="margin:6px 0 0;">${proc.introZh}</p>
-      </div>
-      <div class="sec-card">
-        <div class="sec-title">${proc.titleZh}</div>
-        <div class="btn-grid">
-          ${proc.steps.map((s) => `<button class="choice-btn ${s.id === step.id ? 'active' : ''}" data-ad-cstep="${s.id}">步骤 ${s.stepNum}</button>`).join('')}
-        </div>
-        <div class="acl-player-row" style="margin-top:8px;">
-          <button id="ad-btn-clin-play" class="play-btn">${state.clinicalPlaying ? '⏸' : '▶'}</button>
-          <input id="ad-sl-clin-prog" type="range" min="0" max="1000" value="${Math.round(state.clinicalProgress * 1000)}" />
-          <span class="slider-val" id="ad-val-clin-prog">${Math.round(state.clinicalProgress * 100)}%</span>
-        </div>
-        <div class="phase-step-card" style="margin-top:8px;border-color:var(--emerald);">
-          <h4>${step.titleZh}</h4>
-          <p>${step.descZh}</p>
-          <p><strong>关键标志：</strong>${step.landmarksZh}</p>
-          <p style="color:var(--amber);"><strong>避坑要点：</strong>${step.pearlsZh}</p>
-        </div>
-        ${renderAddAxialCrossSectionSvg(proc.id === 'placAvulsionCare' ? 0.12 : 0.30, proc.id === 'placAvulsionCare' ? 'placAvulsion' : null, proc.id, 3)}
-        <div class="ref-chips" style="margin-top:8px;">
-          ${proc.refs.map((rk) => `<button class="ref-chip" data-open-ref="${rk}">${getAddRefShort(rk)}</button>`).join('')}
+          <button class="seg-btn ${state.clinicalSubTab === 'exam' ? 'active' : ''}" data-ad-ctab="exam">Doha 5 步查体</button>
+          <button class="seg-btn ${state.clinicalSubTab === 'imaging' ? 'active' : ''}" data-ad-ctab="imaging">影像学评估</button>
+          <button class="seg-btn ${state.clinicalSubTab === 'placCare' ? 'active' : ''}" data-ad-ctab="placCare">PLAC 与介入</button>
         </div>
       </div>
+      ${state.clinicalSubTab === 'imaging' ? `
+        <div class="sec-card">
+          <div class="sec-title">多模态影像学评估（Pardo 2026 / Johnson &amp; Schilders 2026）</div>
+          <p class="sec-sub" style="margin-bottom:6px;">点击任意影像模态可在 3D 视口中切换至对应解剖扫描靶区（光环指示）。</p>
+          <div style="display:grid;gap:6px;">
+            ${GROIN_IMAGING_MODALITIES.map((im) => `
+              <div class="prog-axis-row" style="border-left:3px solid ${state.imagingFocus === im.focusKey ? 'var(--accent)' : 'var(--border)'};font-size:10.8px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                  <strong>${im.titleZh}</strong>
+                  <button class="speed-pill ${state.imagingFocus === im.focusKey ? 'active' : ''}" data-ad-imgfocus="${im.focusKey}">3D 靶区</button>
+                </div>
+                <div style="color:var(--emerald);margin:2px 0;">${im.roleZh}</div>
+                <div>${im.protocolZh}</div>
+                <div style="color:var(--amber);margin-top:2px;">⚠ 误诊陷阱：${im.pitfallsZh}</div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+        <div class="sec-card">
+          <div class="sec-title">三大耻骨裂隙征对照（Pardo 2026 Table 5）</div>
+          <div style="display:grid;gap:4px;margin-bottom:8px;">
+            ${MRI_CLEFT_SIGNS.map((c) => `
+              <div class="prog-axis-row" style="border-left:3px solid ${c.color};font-size:10.7px;">
+                <strong>${c.nameZh}</strong> — ${c.entityZh}<br/>
+                ${c.structZh}；<span style="color:var(--text-muted);">${c.prognosisZh}</span>
+              </div>
+            `).join('')}
+          </div>
+          <div class="sec-title">长收肌 MRI 病变分布（Pardo 2026 Table 4）</div>
+          <table class="bamic-table" style="margin-bottom:8px;">
+            <thead><tr><th>AL MRI 类型</th><th>占比</th><th>特点</th></tr></thead>
+            <tbody>${MRI_AL_TYPES.map((t) => `<tr><td><strong>${t.type}</strong></td><td>${t.freq}</td><td>${t.descZh}</td></tr>`).join('')}</tbody>
+          </table>
+          <div class="sec-title">耻骨骨骺成熟阶段（青年防误诊 · Table 1）</div>
+          <table class="bamic-table" style="margin-bottom:8px;">
+            <thead><tr><th>阶段</th><th>生长板</th><th>骨化中心</th><th>提示</th></tr></thead>
+            <tbody>${PUBIC_APOPHYSIS_STAGES.map((p) => `<tr><td><strong>${p.stage}</strong></td><td>${p.plateZh}</td><td>${p.centerZh}</td><td>${p.noteZh}</td></tr>`).join('')}</tbody>
+          </table>
+          ${renderAddAxialCrossSectionSvg(state.imagingFocus === 'obliquePlac' || state.imagingFocus === 'cleftSigns' ? 0.12 : 0.30, state.imagingFocus === 'cleftSigns' ? 'pubicOsteitis' : null, null, 2)}
+          <div class="ref-chips" style="margin-top:8px;">
+            ${['zoga2008', 'johnson2025', 'griffin2016', 'aspetar2026Groin'].map((rk) => `<button class="ref-chip" data-open-ref="${rk}">${getAddRefShort(rk)}</button>`).join('')}
+          </div>
+        </div>
+      ` : `
+        <div class="sec-card">
+          <div class="sec-title">${proc.titleZh}</div>
+          <p class="sec-sub" style="margin:0 0 6px;">${proc.introZh}</p>
+          <div class="btn-grid">
+            ${proc.steps.map((s) => `<button class="choice-btn ${s.id === step.id ? 'active' : ''}" data-ad-cstep="${s.id}">步骤 ${s.stepNum}</button>`).join('')}
+          </div>
+          <div class="acl-player-row" style="margin-top:8px;">
+            <button id="ad-btn-clin-play" class="play-btn">${state.clinicalPlaying ? '⏸' : '▶'}</button>
+            <input id="ad-sl-clin-prog" type="range" min="0" max="1000" value="${Math.round(state.clinicalProgress * 1000)}" />
+            <span class="slider-val" id="ad-val-clin-prog">${Math.round(state.clinicalProgress * 100)}%</span>
+          </div>
+          <div class="phase-step-card" style="margin-top:8px;border-color:var(--emerald);">
+            <h4>${step.titleZh}</h4>
+            <p>${step.descZh}</p>
+            <p><strong>关键标志：</strong>${step.landmarksZh}</p>
+            <p style="color:var(--amber);"><strong>避坑要点：</strong>${step.pearlsZh}</p>
+          </div>
+          ${state.clinicalSubTab === 'exam' ? `
+            <div class="sec-title" style="margin-top:8px;">Doha 共识后 4 项核心推理原则（King 2026）</div>
+            <div style="display:grid;gap:4px;margin-bottom:8px;">
+              ${POST_DOHA_PRINCIPLES.map((p) => `<div class="prog-axis-row" style="font-size:10.6px;"><strong>${p.titleZh}：</strong>${p.descZh}</div>`).join('')}
+            </div>
+            <div class="sec-title">结构化床旁检查矩阵（Bojovic 2026 Table 2）</div>
+            <table class="bamic-table" style="margin-bottom:8px;">
+              <thead><tr><th>检查域</th><th>内容</th><th>意义</th></tr></thead>
+              <tbody>${DOHA_EXAM_MATRIX.map((r) => `<tr><td><strong>${r.domainZh}</strong></td><td>${r.checkZh}</td><td>${r.valueZh}</td></tr>`).join('')}</tbody>
+            </table>
+          ` : `
+            <div class="callout-box red" style="margin:8px 0;">
+              <strong>介入安全红线（Johnson &amp; Schilders 2026）</strong>
+              <ul class="info-list" style="margin-top:4px;">${INTERVENTION_SAFETY_RULES.map((x) => `<li>${x}</li>`).join('')}</ul>
+            </div>
+            <table class="bamic-table" style="margin-bottom:8px;">
+              <thead><tr><th>PLAC 型</th><th>纤维软骨</th><th>锥-长连接</th><th>耻骨肌</th></tr></thead>
+              <tbody>${PLAC_CLASSIFICATION.map((r) => `<tr><td><strong>${r.type}</strong></td><td>${r.fibro}</td><td>${r.pyAl}</td><td>${r.pect}</td></tr>`).join('')}</tbody>
+            </table>
+          `}
+          ${renderAddAxialCrossSectionSvg(proc.id === 'placAvulsionCare' ? 0.12 : 0.30, proc.id === 'placAvulsionCare' ? 'placAvulsion' : null, proc.id, 3)}
+          <div class="ref-chips" style="margin-top:8px;">
+            ${proc.refs.map((rk) => `<button class="ref-chip" data-open-ref="${rk}">${getAddRefShort(rk)}</button>`).join('')}
+          </div>
+        </div>
+      `}
     `;
   }
 
@@ -705,17 +824,18 @@ export function createAdductorModule() {
     panelEl.querySelector('#ad-btn-rparam-a')?.addEventListener('click', () => setParam(ADD_REHAB_EXERCISES[state.rehabExerciseId].contrastControl.presetAVal));
     panelEl.querySelector('#ad-btn-rparam-b')?.addEventListener('click', () => setParam(ADD_REHAB_EXERCISES[state.rehabExerciseId].contrastControl.presetBVal));
 
-    // Clinical
+    // Clinical & Imaging
     const selectStep = (stepId) => {
       const proc = ADD_CLINICAL_PROCEDURES[state.clinicalProcedure];
       const st = proc.steps.find((s) => s.id === stepId) || proc.steps[0];
       state.clinicalStepId = st.id;
       state.clinicalProgress = (st.range[0] + st.range[1]) * 0.5;
       state.clinicalPlaying = false;
-      ctx.viewer.setModuleState({ clinicalActive: true, clinicalProcedure: proc.id, clinicalProgress: state.clinicalProgress });
+      state.imagingFocus = null;
+      ctx.viewer.setModuleState({ clinicalActive: true, clinicalProcedure: proc.id, clinicalProgress: state.clinicalProgress, imagingFocus: null });
       if (proc.id === 'groinExamDoha') {
-        if (st.stepNum === 1) applyBio(solveAdductorBiomechanics({ hipFlexDeg: 45, kneeFlexDeg: 90, hipAbdDeg: -2, loadContext: 'squeeze' }));
-        else if (st.stepNum === 4) applyBio(solveAdductorBiomechanics({ hipFlexDeg: 90, kneeFlexDeg: 90, hipAbdDeg: -10, hipExtRotDeg: -20 }));
+        if (st.stepNum === 2) applyBio(solveAdductorBiomechanics({ hipFlexDeg: 45, kneeFlexDeg: 90, hipAbdDeg: -6, loadContext: 'squeeze' }));
+        else if (st.stepNum === 5) applyBio(solveAdductorBiomechanics({ hipFlexDeg: 90, kneeFlexDeg: 90, hipAbdDeg: -10, hipExtRotDeg: -20 }));
         else applyBio(solveAdductorBiomechanics({ hipFlexDeg: 10, kneeFlexDeg: 12, hipAbdDeg: 8 }));
       } else {
         applyBio(solveAdductorBiomechanics({ hipFlexDeg: 4, kneeFlexDeg: 10, hipAbdDeg: 16 }));
@@ -723,10 +843,34 @@ export function createAdductorModule() {
       ctx.renderRightPanel();
       ctx.updateMiniTelemetry();
     };
-    panelEl.querySelectorAll('[data-ad-proc]').forEach((b) => {
+    panelEl.querySelectorAll('[data-ad-ctab]').forEach((b) => {
       b.addEventListener('click', () => {
-        state.clinicalProcedure = b.dataset.adProc;
-        selectStep(ADD_CLINICAL_PROCEDURES[state.clinicalProcedure].steps[0].id);
+        state.clinicalSubTab = b.dataset.adCtab;
+        state.clinicalPlaying = false;
+        if (state.clinicalSubTab === 'imaging') {
+          const focus = state.imagingFocus || 'obliquePlac';
+          state.imagingFocus = focus;
+          ctx.applyVisualPreset('dohaMap');
+          ctx.viewer.setModuleState({ clinicalActive: false, imagingFocus: focus });
+          applyBio(solveAdductorBiomechanics({ hipFlexDeg: 8, kneeFlexDeg: 10, hipAbdDeg: 8 }));
+          ctx.viewer.setCameraPreset('pubicClose');
+          ctx.syncCameraButtons('pubicClose');
+          ctx.renderRightPanel();
+          ctx.updateMiniTelemetry();
+        } else {
+          state.clinicalProcedure = state.clinicalSubTab === 'placCare' ? 'placAvulsionCare' : 'groinExamDoha';
+          ctx.applyVisualPreset('placFocus');
+          selectStep(ADD_CLINICAL_PROCEDURES[state.clinicalProcedure].steps[0].id);
+        }
+      });
+    });
+    panelEl.querySelectorAll('[data-ad-imgfocus]').forEach((b) => {
+      b.addEventListener('click', () => {
+        state.imagingFocus = b.dataset.adImgfocus;
+        ctx.viewer.setModuleState({ clinicalActive: false, imagingFocus: state.imagingFocus });
+        ctx.viewer.setCameraPreset(state.imagingFocus === 'hipFaiDunn' ? 'anteriorOblique' : 'pubicClose');
+        ctx.syncCameraButtons(state.imagingFocus === 'hipFaiDunn' ? 'anteriorOblique' : 'pubicClose');
+        ctx.renderRightPanel();
       });
     });
     panelEl.querySelectorAll('[data-ad-cstep]').forEach((b) => {
@@ -751,8 +895,8 @@ export function createAdductorModule() {
       { id: 'anatomy', label: '解剖与 PLAC', mobileLabel: '解剖' },
       { id: 'biomech', label: '多平面力学', mobileLabel: '力学' },
       { id: 'injury', label: '腹股沟痛/红旗', mobileLabel: '损伤' },
-      { id: 'rehab', label: '大众康复', mobileLabel: '康复' },
-      { id: 'clinical', label: '查体与评估', mobileLabel: '查体' },
+      { id: 'rehab', label: '康复实验室', mobileLabel: '康复' },
+      { id: 'clinical', label: '查体与影像', mobileLabel: '查体/影像' },
     ],
     visualPresetsHud: [
       { id: 'fullAnatomy', label: '全层实体' },
@@ -764,6 +908,7 @@ export function createAdductorModule() {
       { id: 'anteriorOblique', label: '前斜' },
       { id: 'anterior', label: '前面' },
       { id: 'medial', label: '内侧' },
+      { id: 'posterior', label: '后斜' },
       { id: 'pubicClose', label: '耻骨/PLAC' },
       { id: 'superiorPelvic', label: '前上' },
     ],

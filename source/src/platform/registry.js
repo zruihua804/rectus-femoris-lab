@@ -65,14 +65,14 @@ export const PLATFORM_MODULES_META = [
     shortZh: '内收肌',
     regionZh: '大腿内侧与腹股沟 · 长收肌/PLAC/Doha 五大实体',
     titleZh: '内收肌与运动性腹股沟痛实验室 (Adductor & Groin Pain Lab)',
-    summaryZh: '面向大众运动人群（非职业运动员）：独立呈现长收肌（近端腱+扇形肌腹）、PLAC 耻骨前复合体、深层内收肌、双关节股薄肌与腹股沟鉴别层；整合 Aspetar 2026、Doha 共识、Neumann 矢状面力矩反转、红旗筛查及居家渐进康复（45°夹球至哥本哈根内收）。',
-    highlights: ['长收肌 + PLAC 复合体', 'Doha 五实体 + 红旗筛查', 'Neumann 矢状面力矩反转', '大众分级康复 (45°夹球→CAE)'],
+    summaryZh: '独立呈现长收肌（扇形股骨粗线附着）、PLAC 耻骨前复合体（锥状肌/耻骨前韧带/耻骨下韧带/腹直肌分层）、深层内收肌、双关节股薄肌与腹股沟鉴别层；整合 Aspetar 2026 六阶段循证康复实验室、Doha 5 步查体与多模态影像评估、Neumann 矢状面力矩反转及零穿模 3D 动作。',
+    highlights: ['扇形骨皮质附着 + PLAC', 'Doha 5 步查体与影像评估', 'Neumann 矢状面力矩反转', 'Aspetar 2026 六阶段康复'],
     quickModes: [
       { id: 'anatomy', label: '解剖分层' },
       { id: 'biomech', label: '力学与反转' },
       { id: 'injury', label: 'Doha 与 PLAC' },
-      { id: 'rehab', label: '大众康复' },
-      { id: 'clinical', label: '查体与评估' },
+      { id: 'rehab', label: '康复实验室' },
+      { id: 'clinical', label: '查体与影像' },
     ],
   },
 ];

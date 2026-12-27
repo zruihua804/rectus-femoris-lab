@@ -734,5 +734,27 @@ export function createMaterials() {
       transparent: true,
       opacity: 0.86,
     }),
+    pyramidalisMuscle: new THREE.MeshPhysicalMaterial({
+      color: 0xfb7185,
+      emissive: 0x9f1239,
+      emissiveIntensity: 0.24,
+      roughness: 0.42,
+      metalness: 0.03,
+      clearcoat: 0.14,
+      clearcoatRoughness: 0.48,
+      transparent: true,
+      opacity: 0.94,
+      side: THREE.DoubleSide,
+    }),
+    inferiorPubicLigMat: new THREE.MeshStandardMaterial({
+      color: 0xfde68a,
+      emissive: 0xb45309,
+      emissiveIntensity: 0.22,
+      roughness: 0.32,
+      metalness: 0.06,
+      transparent: true,
+      opacity: 0.95,
+      side: THREE.DoubleSide,
+    }),
   };
 }

@@ -166,6 +166,12 @@ export function buildPelvis(mats) {
   tagAnatomy(pubicSymphysis, 'pubicSymphysis');
   group.add(pubicSymphysis);
 
+  // Pubic tubercle osteological landmark (medial inguinal ligament / AL reference)
+  const pubicTubercleBump = new THREE.Mesh(new THREE.SphereGeometry(0.062, 12, 10), pelvisBoneMat);
+  pubicTubercleBump.position.set(0.76, -0.06, 0.43);
+  tagAnatomy(pubicTubercleBump, 'pelvis');
+  group.add(pubicTubercleBump);
+
   const anchors = {
     aiisOrigin: new THREE.Vector3(0.06, 0.42, 0.51),
     acetabBack: new THREE.Vector3(-0.18, 0.25, -0.16),
@@ -185,7 +191,7 @@ export function buildPelvis(mats) {
     group,
     anchors,
     parts: {
-      pelvis: { meshes: [iliumMesh, crestMesh, asisMesh, pubisMesh, ghostGroup], materials: [pelvisBoneMat, ghostMat] },
+      pelvis: { meshes: [iliumMesh, crestMesh, asisMesh, pubisMesh, pubicTubercleBump, ghostGroup], materials: [pelvisBoneMat, ghostMat] },
       aiis: { meshes: [aiisGroup], materials: [aiisBoneMat] },
       acetabularRim: { meshes: [acetabulum, supraRim], materials: [acetabBoneMat] },
       ischialTuberosity: { meshes: [ischialGroup], materials: [ischialBoneMat] },
@@ -263,14 +269,11 @@ export function buildFemur(mats) {
   trochlea.position.set(-0.12, -4.16, 0.08);
   group.add(trochlea);
 
-  tagAnatomy(group, 'femur');
+  const adductorTubercleBump = new THREE.Mesh(new THREE.SphereGeometry(0.068, 12, 10), boneMat);
+  adductorTubercleBump.position.set(0.11, -3.96, -0.02);
+  group.add(adductorTubercleBump);
 
-  // Pubic Symphysis Fibrocartilage Disc (key midline landmark for PLAC & pubic-related groin pain)
-  const pubicDiscMat = mats.pubicDiscMat.clone();
-  const pubicSymphysis = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.28, 0.22), pubicDiscMat);
-  pubicSymphysis.position.set(1.02, -0.18, 0.39);
-  tagAnatomy(pubicSymphysis, 'pubicSymphysis');
-  group.add(pubicSymphysis);
+  tagAnatomy(group, 'femur');
 
   const anchors = {
     kneeCenter,
@@ -299,13 +302,6 @@ export function buildPatella(mats) {
   group.add(apex);
 
   tagAnatomy(group, 'patella');
-
-  // Pubic Symphysis Fibrocartilage Disc (key midline landmark for PLAC & pubic-related groin pain)
-  const pubicDiscMat = mats.pubicDiscMat.clone();
-  const pubicSymphysis = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.28, 0.22), pubicDiscMat);
-  pubicSymphysis.position.set(1.02, -0.18, 0.39);
-  tagAnatomy(pubicSymphysis, 'pubicSymphysis');
-  group.add(pubicSymphysis);
 
   const anchors = {
     superiorBaseLocal: new THREE.Vector3(0, 0.21, 0.01),
@@ -386,13 +382,6 @@ export function buildTibiaAndFibula(mats) {
 
   tagAnatomy(fibHeadGroup, 'fibularHead');
   group.add(fibHeadGroup);
-
-  // Pubic Symphysis Fibrocartilage Disc (key midline landmark for PLAC & pubic-related groin pain)
-  const pubicDiscMat = mats.pubicDiscMat.clone();
-  const pubicSymphysis = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.28, 0.22), pubicDiscMat);
-  pubicSymphysis.position.set(1.02, -0.18, 0.39);
-  tagAnatomy(pubicSymphysis, 'pubicSymphysis');
-  group.add(pubicSymphysis);
 
   const anchors = {
     tibialTuberosityLocal: new THREE.Vector3(0.01, -0.55, 0.29),
@@ -524,6 +513,14 @@ export function buildWholeBodyPostureLayer(mats) {
   const shoulderBackProbe = new THREE.Object3D();
   shoulderBackProbe.position.set(0, 3.15, -0.46);
   upperBodyGroup.add(shoulderBackProbe);
+
+  const rightLateralShoulderProbe = new THREE.Object3D();
+  rightLateralShoulderProbe.position.set(-0.42, 4.30, -0.05);
+  upperBodyGroup.add(rightLateralShoulderProbe);
+
+  const leftLateralShoulderProbe = new THREE.Object3D();
+  leftLateralShoulderProbe.position.set(2.46, 4.30, -0.05);
+  upperBodyGroup.add(leftLateralShoulderProbe);
 
   for (const side of [-1, 1]) {
     const upperArm = new THREE.Mesh(new THREE.CapsuleGeometry(0.18, 1.45, 6, 12), sMat);
@@ -693,14 +690,38 @@ export function buildWholeBodyPostureLayer(mats) {
   seatedKneeLoadPad.position.set(1.02, 0.35, 3.90);
   seatedCalfBench.add(seatedKneeLoadPad);
 
-  // Adductor & Groin Lab Rehab Props (Supine 45° Squeeze Ball & Copenhagen Side-Lying Bench)
-  const squeezeBallMesh = new THREE.Mesh(new THREE.SphereGeometry(0.42, 18, 14), mats.squeezeBallMat.clone());
+  // Adductor & Groin Lab Rehab Props: Squeeze Ball, X-Axis Side-Lying Mat & Open-Underneath Copenhagen Bench
+  const squeezeBallMesh = new THREE.Mesh(new THREE.SphereGeometry(1.0, 20, 16), mats.squeezeBallMat.clone());
+  squeezeBallMesh.scale.setScalar(0.38);
   squeezeBallMesh.position.set(1.02, 1.5, 2.5);
   squeezeBallMesh.visible = false;
 
-  const copenhagenBenchMesh = new THREE.Mesh(new THREE.BoxGeometry(1.7, 1.35, 3.2), matAccentMat);
-  copenhagenBenchMesh.position.set(-2.5, -0.12, 0.0);
-  copenhagenBenchMesh.visible = false;
+  // X-axis oriented lateral exercise mat (top surface sits at sideMatGroup.position.y!)
+  const sideMatGroup = new THREE.Group();
+  const sideMatBoard = new THREE.Mesh(new THREE.BoxGeometry(16.2, 0.10, 4.8), matSurfaceMat);
+  sideMatBoard.position.set(0, -0.05, 0);
+  sideMatBoard.receiveShadow = true;
+  sideMatGroup.add(sideMatBoard);
+  const sideMatStripe = new THREE.Mesh(new THREE.PlaneGeometry(15.4, 0.08), matAccentMat);
+  sideMatStripe.rotation.x = -Math.PI / 2;
+  sideMatStripe.position.set(0, 0.005, 0);
+  sideMatGroup.add(sideMatStripe);
+  sideMatGroup.visible = false;
+
+  // Open-underneath Copenhagen bench (center z ∈ [-0.80, +0.80] is completely clear for bottom leg!)
+  const copenhagenBenchGroup = new THREE.Group();
+  const cophBenchPad = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.24, 2.1), matAccentMat);
+  cophBenchPad.position.set(0, -0.12, 0); // top surface at local y = 0.0, underside at y = -0.24
+  copenhagenBenchGroup.add(cophBenchPad);
+  const copenhagenBenchLegs = new THREE.Group();
+  copenhagenBenchLegs.position.set(0, -0.24, 0); // scaled vertically in viewerShell down to sideMatTopY
+  for (const lz of [0.92, -0.92]) {
+    const legPost = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.0, 0.14), matSurfaceMat);
+    legPost.position.set(0, -0.5, lz);
+    copenhagenBenchLegs.add(legPost);
+  }
+  copenhagenBenchGroup.add(copenhagenBenchLegs);
+  copenhagenBenchGroup.visible = false;
 
   // Seated Reclined Leg Extension Bench
   const benchGroup = new THREE.Group();
@@ -800,6 +821,8 @@ export function buildWholeBodyPostureLayer(mats) {
   return {
     upperBodyGroup,
     shoulderBackProbe,
+    rightLateralShoulderProbe,
+    leftLateralShoulderProbe,
     leftHipGroup,
     leftShinGroup,
     leftFootPivot,
@@ -820,7 +843,9 @@ export function buildWholeBodyPostureLayer(mats) {
     seatedCalfStep: scStep,
     seatedKneeLoadPad,
     squeezeBallMesh,
-    copenhagenBenchMesh,
+    sideMatGroup,
+    copenhagenBenchGroup,
+    copenhagenBenchLegs,
     benchGroup,
     backrestPivot,
     supineMatGroup,

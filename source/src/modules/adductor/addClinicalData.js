@@ -188,6 +188,30 @@ export const ADD_REFERENCES = {
     pmid: '20118525',
     takeawayZh: '经典髋关节运动学：阐明长收肌/短收肌的矢状面力矩反转效应——伸髋位协助屈髋，屈髋超过约 50°–60° 后反转为辅助伸髋（深蹲起立发力关键）。',
   },
+  johnson2025: {
+    id: 'johnson2025',
+    category: '影像与诊断',
+    authors: 'Johnson R, Cooke C, Jones G, Isern-Kebschull J, Schilders E.',
+    year: 2025,
+    title: 'Correlation Between a 3-Step MRI Assessment and Surgical Findings in Classifying Pyramidalis–Anterior Pubic Ligament–Adductor Longus Complex (PLAC) Injuries in 161 Athletes: Validation of Application of the PLAC Classification System.',
+    journal: 'Am J Sports Med',
+    volume: '53(12):2915–2923',
+    doi: '10.1177/03635465251368389',
+    pmid: '40952171',
+    takeawayZh: '161 例手术对照验证 3 步薄层 MRI 评估可准确分级 PLAC 6 型损伤，并警示 Type 6 部分撕脱行激素注射有进展为完全撕脱风险。',
+  },
+  king2018: {
+    id: 'king2018',
+    category: '康复与训练',
+    authors: 'King E, Franklyn-Miller A, Richter C, O’Reilly E, Doolan M, Moran K, Strike S, Falvey É.',
+    year: 2018,
+    title: 'Clinical and biomechanical outcomes of rehabilitation targeting intersegmental control in athletic groin pain: prospective cohort of 205 patients.',
+    journal: 'Br J Sports Med',
+    volume: '52(16):1054–1062',
+    doi: '10.1136/bjsports-2016-097089',
+    pmid: '29550599',
+    takeawayZh: '205 例前瞻性队列证明以跨节段运动控制与生物力学重塑为核心的康复可在不同 Doha 实体中帮助超过 85% 患者无痛重返运动。',
+  },
   aspetar2026Groin: {
     id: 'aspetar2026Groin',
     category: '共识与分型',
@@ -229,12 +253,34 @@ export const ADD_ANATOMY_INFO = {
     category: '耻骨前核心稳定复合体',
     titleZh: '耻骨前复合体 (PLAC)',
     titleEn: 'Pyramidalis–Anterior Pubic Ligament–Adductor Longus Complex',
-    attachment: '连接腹直肌远端/锥状肌、耻骨前韧带、耻骨联合纤维软骨与长收肌近端肌腱的一体化筋膜-腱板结构。',
-    architecture: 'Schilders 2017 揭示其并非孤立止点，而是上下连续的“力传递吊桥”，外侧紧邻耻骨肌、深面衔接短收肌与股薄肌。',
-    biomechanicalRole: '平衡躯干核心屈伸与下肢内收剪力，保护耻骨联合免受过度扭转。',
-    clinicalRelevance: 'PLAC 损伤按 MRI 分为 6 型（结合纤维软骨撕脱、锥状肌-长收肌分离与耻骨肌受累）；锥状肌若仍连接可显著限制回缩。',
-    imagingNote: '常规正交 MRI 易漏诊，需加扫斜轴/斜冠位 STIR 序列评估连续性与“继发裂隙征”。',
-    refs: ['schilders2017', 'zoga2008', 'aspetar2026Groin'],
+    attachment: '以锥状肌为近端锚点，经耻骨前韧带（APL）与耻骨联合纤维软骨及长收肌近端肌腱连续桥接（现代 PLAC 模型，修订了早期 P-PAC 假说）。',
+    architecture: 'Pardo 2026 (Table 2) 与 Schilders 2017 证实腹直肌远端与长收肌直接融合极微弱；真正的力传递枢纽是锥状肌-耻骨前韧带-长收肌复合体。',
+    biomechanicalRole: '平衡腹前壁与内收肌群剪切力，稳定耻骨联合前侧并约束长收肌撕脱回缩幅度。',
+    clinicalRelevance: 'PLAC 损伤按 MRI 分为 6 型（161 例手术对照验证，Johnson 2025）；Type 6 部分撕脱严禁盲目行耻骨裂隙激素注射。',
+    imagingNote: '常规正交 MRI 易漏诊，必须加扫平行耻骨弓的薄层（~3 mm）斜轴/斜冠位 STIR 序列评估连续性与裂隙征。',
+    refs: ['schilders2017', 'johnson2025', 'aspetar2026Groin'],
+  },
+  pyramidalis: {
+    category: 'PLAC 前侧锚定小肌',
+    titleZh: '锥状肌 (Pyramidalis)',
+    titleEn: 'Pyramidalis Muscle',
+    attachment: '呈三角形起自耻骨嵴前上方与耻骨前韧带，向上内渐尖止于腹白线下部。',
+    architecture: '位于腹直肌前鞘深面与耻骨体正前方，解剖存在个体变异，是 PLAC 复合体近端关键肌性锚点。',
+    biomechanicalRole: '通过耻骨前韧带与长收肌形成连续张力环，在长收肌完全撕脱时提供防回缩锚定。',
+    clinicalRelevance: 'PLAC Type 3/4/6 中锥状肌仍与长收肌相连，回缩位移显著小于 Type 1/2 完全分离型（Pardo 2026）。',
+    imagingNote: '薄层斜轴/矢状位压脂 T2 MRI 是评估锥状肌-长收肌连接完整性的首选序列。',
+    refs: ['schilders2017', 'johnson2025', 'aspetar2026Groin'],
+  },
+  inferiorPubicLigament: {
+    category: '耻骨联合主稳定韧带',
+    titleZh: '耻骨下（弓状）韧带 (Inferior Pubic Ligament)',
+    titleEn: 'Inferior (Arcuate) Pubic Ligament',
+    attachment: '跨行左右两侧耻骨下支下方，紧贴耻骨联合纤维软骨盘下缘。',
+    architecture: '厚韧且富于肌性连接，是耻骨联合四条囊韧带中最重要的主稳定结构（Pardo 2026）。',
+    biomechanicalRole: '主要抵抗耻骨联合垂直剪切与外展撑开应力，防止双下肢交替负重时关节失稳。',
+    clinicalRelevance: 'MRI 研究发现约 1/3 耻骨相关性腹股沟痛合并耻骨下韧带损伤，而在单纯内收肌痛对照组中罕见（King, Aspetar 2026）。',
+    imagingNote: '冠状位 STIR/T2 压脂序列可清晰识别弓状韧带增厚、信号中断及继发裂隙征。',
+    refs: ['zoga2008', 'aspetar2026Groin'],
   },
   pectineus: {
     category: '近端前内侧肌',
@@ -325,15 +371,15 @@ export const ADD_ANATOMY_INFO = {
     refs: ['griffin2016', 'mosler2015', 'aspetar2026Groin'],
   },
   rectusAbdominisDistal: {
-    category: '腹直肌远端衔接',
+    category: '腹直肌远端（独立走行）',
     titleZh: '腹直肌远端止点 (Distal Rectus Abdominis)',
     titleEn: 'Distal Rectus Abdominis Attachment',
-    attachment: '下行止于耻骨嵴与耻骨联合前韧带，与长收肌构成拮抗-协同连续体。',
-    architecture: '前腹壁垂直拉力线，与 PLAC 形成前后上下平衡。',
+    attachment: '下行独立附着于耻骨上嵴；现代 PLAC 解剖证实其跨越中线向阔筋膜/股薄肌方向移行，并不与长收肌直接大面积融合（Pardo 2026 Table 2）。',
+    architecture: '前腹壁垂直拉力线，与深方锥状肌、耻骨前韧带及腹外斜肌腱膜分层协作。',
     biomechanicalRole: '稳定骨盆后倾并抗衡大腿外展/伸髋引发的骨盆前倾失稳。',
-    clinicalRelevance: '卷腹或踢球瞬间下腹中线撕痛，常与内收肌痛共存。',
-    imagingNote: 'MRI 常见腹直肌-内收肌联合腱膜高信号水肿或继发裂隙征。',
-    refs: ['schilders2017', 'zoga2008'],
+    clinicalRelevance: '单纯腹直肌撕裂少见，多见于下腹中线与 PLAC/腹股沟管共存损伤。',
+    imagingNote: '矢状/斜轴位 MRI 可区分腹直肌远端拉伤、上裂隙征（PLAC）与腹壁后壁薄弱。',
+    refs: ['schilders2017', 'zoga2008', 'aspetar2026Groin'],
   },
   pelvis: {
     category: '骨盆骨性支撑',
@@ -389,6 +435,82 @@ export const MRI_AL_TYPES = [
   { type: '2 · 肌腱撕脱 (Avulsion)', freq: '2.3%', timing: '急性', descZh: '近端断离回缩伴血肿积液' },
   { type: '3 · 肌腱病 (Tendinopathy)', freq: '77.3%', timing: '慢性', descZh: '肌腱增粗、腱内信号增高（最常见）' },
   { type: '4 · 继发裂隙征 (Cleft)', freq: '23.5%', timing: '慢性', descZh: '耻骨联合裂隙向侧方水平延伸积液' },
+];
+
+// Post-Doha Clinical Reasoning Principles (King et al., Aspetar 2026 p. 446)
+export const POST_DOHA_PRINCIPLES = [
+  { titleZh: 'Doha 实体是起点，而非终点', descZh: '44% 患者同时存在 ≥2 个实体（Aspetar 队列），且“疼痛地图”重叠明显，不可单贴标签。' },
+  { titleZh: '先排红旗与非肌骨病因', descZh: '不典型病程、夜间痛、负重即痛、发热或神经电击痛必须先排除骨应力损伤、疝及内脏/神经源性病变。' },
+  { titleZh: '查明过载机制而非仅找痛点', descZh: '综合评估组织耐受度、跨节段运动控制与近期训练负荷变化（King 2018）。' },
+  { titleZh: '影像辅助而非取代临床推理', descZh: '耻骨骨髓水肿、退变与 Cam 形态在无症状人群极常见；单独异常发现不等于致痛元凶。' },
+];
+
+// Structured Doha Clinical Examination Matrix (Bojovic 2026 Table 2 & Dijkstra 2026 Table 1)
+export const DOHA_EXAM_MATRIX = [
+  { domainZh: '病史与红旗', checkZh: '起病机制、训练量骤增、既往腹股沟史、夜间/静息痛、排尿/发热', valueZh: '区分急性拉伤 vs 过载痛，拦截应力骨折与非肌骨急症' },
+  { domainZh: '精准触诊', checkZh: '长收肌起点/MTJ、耻骨联合 ±2 cm、耻骨结节、腹股沟浅环、髂腰肌', valueZh: '需复现患者“熟悉的运动痛”，注意单独触诊特异性有限' },
+  { domainZh: '内收肌负荷测试', checkZh: '0° / 45° / 90° 夹球挤压测试（含 0° 哥本哈根挤压变式）', valueZh: '每日 KPI 追踪痛感与肌力对称性（LSI ≥ 80% 进阶）' },
+  { domainZh: '腹壁与腹股沟管', checkZh: '抗阻卷腹、咳嗽与 Valsalva 鼓腹试验；排查真性疝膨隆', valueZh: '阴性静息体征不能排除后壁薄弱，需动态超声协同' },
+  { domainZh: '髋关节与神经筛查', checkZh: '仰卧 vs 俯卧髋内旋 (IR) 对照、FADIR/FABER、电击/麻木感', valueZh: '仅仰卧受限而俯卧正常提示神经肌肉限制；双位均受限提示关节源性（如 FAI/OA）' },
+];
+
+// Multimodal Imaging Framework (Pardo 2026 & Johnson/Schilders 2026, Aspetar 2026)
+export const GROIN_IMAGING_MODALITIES = [
+  {
+    id: 'obliquePlac',
+    titleZh: '专用腹股沟 MRI（一线参考）',
+    roleZh: '临床诊断准确度由 ~62% 提升至 >90%（Pardo 2026）',
+    protocolZh: '双阶段策略：① 30–40 cm 大视野扫全骨盆定位并排除股骨颈应力骨折；② 15–24 cm 小视野 2–3.5 mm 薄层，必须加扫平行耻骨弓的斜轴/斜冠位 T1 + T2 FS/STIR（无需常规造影）。',
+    pitfallsZh: '无症状运动员亦常见耻骨骨髓水肿（BME，可达 50%）、退变（X 线 ≥75%），确诊退变需 ≥3/5 征象！',
+    focusKey: 'obliquePlac',
+  },
+  {
+    id: 'dynamicUsInguinal',
+    titleZh: '高频动态超声（Valsalva 首选）',
+    roleZh: '腹股沟管后壁薄弱 / 隐匿疝 / 浅表肌腱与神经卡压',
+    protocolZh: '仰卧 + 站立双体位下 Valsalva 鼓腹实时评估后壁膨隆/疝环扩大；按压复现熟悉痛判别腹股沟管、髂腰肌弹响及内收肌交叉综合征（短收/股薄/大收肌筋膜粘连）。',
+    pitfallsZh: '静态 MRI 常漏诊后壁薄弱；但超声评估深部 PLAC 与耻骨联合内部不如 MRI 可靠，且依赖操作者经验。',
+    focusKey: 'dynamicUsInguinal',
+  },
+  {
+    id: 'hipFaiDunn',
+    titleZh: 'X 线 / CT-like MRI（骨结构）',
+    roleZh: '骨性撕脱、钙化、骨骺成熟度及髋关节 FAI / OA',
+    protocolZh: '骨盆正位 AP + 股骨近端侧位（如 Dunn 位）初筛 Cam/Pincer、骨关节间隙与坏死；需三维骨细节且避免辐射可选 3D VIBE/ZTE（CT-like MRI）。',
+    pitfallsZh: '青少年/20 出头患者耻骨骨骺 21 岁前常未完全闭合（Stage 1–3b），切勿误读为骨折或裂隙征！',
+    focusKey: 'hipFaiDunn',
+  },
+  {
+    id: 'cleftSigns',
+    titleZh: 'MRI–超声实时融合影像（进阶）',
+    roleZh: '区分 MRI 高信号究竟是积液缺陷还是肉芽修复组织',
+    protocolZh: '将既往 MRI 与实时高频超声配准叠加（Johnson & Schilders 2026），精准引导难治性或术后复发病灶的诊断性阻滞与治疗决策。',
+    pitfallsZh: '避免仅见 MRI 高信号即盲目行 PRP 或激素注射。',
+    focusKey: 'cleftSigns',
+  },
+];
+
+// Pardo 2026 Table 5: Three Pubic Cleft Signs
+export const MRI_CLEFT_SIGNS = [
+  { nameZh: '原发裂隙 (Primary Cleft)', structZh: '正常中央盘生理间隙（~10% 成人）', entityZh: '无病理意义', prognosisZh: '常见误诊陷阱：勿当成撕裂！', color: '#94a3b8' },
+  { nameZh: '上裂隙征 (Superior Cleft)', structZh: '耻骨上支下缘 · PLAC 复合体撕裂', entityZh: '多伴腹股沟管相关性痛', prognosisZh: '出现上或继发裂隙征中位 RTS 24.7 周 vs 无裂隙 11.9 周', color: '#38bdf8' },
+  { nameZh: '继发裂隙征 (Secondary Cleft)', structZh: '耻骨下支下缘 · 股薄/短收肌撕裂', entityZh: '多伴内收肌相关性痛', prognosisZh: '独立预测恢复延长（Pardo 2026）', color: '#ec4899' },
+];
+
+// Pardo 2026 Table 1: Pubic Apophysis Maturation (Young Active Adults / Adolescents)
+export const PUBIC_APOPHYSIS_STAGES = [
+  { stage: 'Stage 1', plateZh: '开放', centerZh: '未出现', noteZh: '青少年早期发育表现' },
+  { stage: 'Stage 2', plateZh: '开放', centerZh: '出现', noteZh: '易误判为撕脱或裂隙征' },
+  { stage: 'Stage 3a', plateZh: '闭合', centerZh: '未出现融合', noteZh: '完全闭合通常 ≥21 岁' },
+  { stage: 'Stage 3b', plateZh: '闭合', centerZh: '残存骨化中心', noteZh: '可持续至 25 岁前后正常变异' },
+];
+
+// Johnson & Schilders 2026 Intervention Safety Red Lines
+export const INTERVENTION_SAFETY_RULES = [
+  '耻骨裂隙糖皮质激素注射前必须先做专用 MRI！若合并 PLAC Type 6 部分撕脱，激素注射极易诱发进展为完全撕脱（Johnson 2025 / 2026）。',
+  '重复多次耻骨裂隙激素注射与后续长收肌纤维软骨撕脱显著相关；必须核实既往注射次数。',
+  '怀疑周围神经卡压（髂腹股沟 / 生殖股神经 / 闭孔神经前后支）时，超声引导下小剂量选择性诊断性阻滞优于盲打；阻滞后须复测诱发动作验证。',
+  'PRP 与高渗葡萄糖增生疗法（Prolotherapy）证据仍较有限（小样本/观察性为主），不作为一线替代规范主动康复。',
 ];
 
 function mkAddTimeline(maxW, rtpRange, p1, p2, p3, p4, refs) {
@@ -659,25 +781,26 @@ export const ADD_RTS_BENCHMARKS = [
 export const ADD_CLINICAL_PROCEDURES = {
   groinExamDoha: {
     id: 'groinExamDoha',
-    titleZh: 'Doha 4 步床旁查体与红旗筛查流程示意',
-    introZh: '专为门诊与大众运动者设计的标准化腹股沟痛定位流程：先排查红旗 → 45° 抗阻夹球 → 耻骨/PLAC 触诊 → 髂腰肌与髋关节 FAI 鉴别。',
-    refs: ['weir2015', 'delahunt2011', 'griffin2016', 'aspetar2026Groin'],
+    titleZh: 'Doha 5 步标准化临床查体与红旗筛查',
+    introZh: '依据 Bojovic 2026 Table 2、Dijkstra 2026 Table 1 与 Aspetar 2026：先排红旗 → 0°/45°/90° 夹球 → 分区触诊 → 腹壁/Valsalva/髂腰肌 → 仰俯卧髋内旋对照与 FADIR。',
+    refs: ['weir2015', 'delahunt2011', 'griffin2016', 'king2018', 'aspetar2026Groin'],
     steps: [
-      { id: 'ge1_squeeze', stepNum: 1, range: [0.0, 0.25], titleZh: '步骤 1：45° 屈髋夹球挤压测试', descZh: '仰卧屈髋 45° 双膝轻夹软球/拳头（Delahunt 2011），记录疼痛分值（0–10）与具体疼痛区域（内侧 vs 正中 vs 深部）。', landmarksZh: '双膝夹球 · 45° 最优激活角', pearlsZh: '此角度内收肌电激活最强，亦可在居家康复中每周自评进度。' },
-      { id: 'ge2_palpate', stepNum: 2, range: [0.25, 0.50], titleZh: '步骤 2：长收肌起点 / 耻骨联合触诊', descZh: '沿着长收肌紧张索带向上追踪至耻骨下缘起点，并轻按耻骨联合正中与腹股沟管区，区分熟悉痛来源。', landmarksZh: '长收肌起点 · 耻骨联合 · 腹股沟管', pearlsZh: '多实体常同时阳性（Aspetar 2026），需记录主次疼痛来源而非单一贴标签。' },
-      { id: 'ge3_iliopsoas', stepNum: 3, range: [0.50, 0.75], titleZh: '步骤 3：髂腰肌抗阻屈髋与改良 Thomas', descZh: '坐位/仰卧抗阻屈髋并结合改良 Thomas 伸髋测试，鉴别是否属前侧偏外髂腰肌相关性痛。', landmarksZh: '腹股沟韧带中点深面 · 小转子', pearlsZh: '久坐办公族运动者常伴前侧紧绷与轻度滑囊激惹。' },
-      { id: 'ge4_fadir', stepNum: 4, range: [0.75, 1.0], titleZh: '步骤 4：FADIR 撞击试验与红旗核对', descZh: '屈髋 90° + 内收 + 内旋轻柔诱发深部 C 字痛排查髋关节 FAI/OA；同时确认无夜间静息痛、发热、包块或排尿异常。', landmarksZh: '髋关节前上缘 · 红旗排查清单', pearlsZh: '单靠 MRI 发现 Cam/盂唇撕裂不足以确诊，必须结合体征与疼痛分布！' },
+      { id: 'ge0_history', stepNum: 1, range: [0.0, 0.20], titleZh: '步骤 1：病史、负荷轨迹与红旗筛查', descZh: '询问急性诱发动作 vs 渐进过载、训练量变化、既往腹股沟史与神经痛性质；拦截夜间静息痛、负重即痛、发热、包块与排尿异常。', landmarksZh: '全骨盆红旗清单 · 既往史', pearlsZh: '大众运动者 44% 以上多实体共存，须先排除股骨颈应力性骨折等高危病因。' },
+      { id: 'ge1_squeeze', stepNum: 2, range: [0.20, 0.40], titleZh: '步骤 2：0° / 45° / 90° 夹球挤压测试', descZh: '分别在 0°（长力臂/含哥本哈根变式）、45°（最优激活角，Delahunt 2011）与 90° 轻夹测试并记录 NRS 痛分及疼痛位置。', landmarksZh: '双膝夹球 · 三角度负荷对照', pearlsZh: '同一角度可用于整个康复期每日监控（KPI），无需昂贵仪器。' },
+      { id: 'ge2_palpate', stepNum: 3, range: [0.40, 0.60], titleZh: '步骤 3：长收肌 / 耻骨联合 / 腹股沟浅环触诊', descZh: '依次轻按长收肌近端腱与 MTJ、耻骨联合 ±2 cm、耻骨结节与腹股沟浅环，对比是否精确复现患者“熟悉的痛”。', landmarksZh: 'PLAC · 耻骨联合 · 耻骨结节', pearlsZh: '单独触诊特异性有限，必须结合抗阻测试与影像交叉印证。' },
+      { id: 'ge3_iliopsoas', stepNum: 4, range: [0.60, 0.80], titleZh: '步骤 4：腹壁 Valsalva 与髂腰肌/改良 Thomas', descZh: '抗阻卷腹与咳嗽/Valsalva 排查腹股沟管痛或真性疝；坐位抗阻屈髋 + 改良 Thomas 跨线征评估髂腰肌与前侧张力。', landmarksZh: '腹股沟韧带 · 髂腰肌腱 · 髂耻滑囊', pearlsZh: '无痛改良 Thomas 跨线征是 Aspetar 2026 进入直线跑的关键里程碑！' },
+      { id: 'ge4_fadir', stepNum: 5, range: [0.80, 1.0], titleZh: '步骤 5：仰卧/俯卧髋内旋对照与 FADIR', descZh: '分别在仰卧与俯卧位测髋内旋（IR），随后轻柔完成 FADIR/FABER；结合神经电击/麻木感筛查髂腹股沟/闭孔神经。', landmarksZh: '髋关节前上缘 · 深旋肌与囊鉴别', pearlsZh: '仅仰卧 IR 受限而俯卧正常提示神经肌肉限制；双体位均受限提示关节/形态学因素（如 FAI/OA）。' },
     ],
   },
   placAvulsionCare: {
     id: 'placAvulsionCare',
-    titleZh: 'PLAC 复合撕脱分型评估与保守优先路径示意',
-    introZh: '对照展示 PLAC（锥状肌-耻骨前韧带-长收肌）真实断端分离间隙、锥状肌锚定作用（Type 3 vs Type 1），以及大众运动者保守优先 / 选择性锚钉评估。',
-    refs: ['schilders2017', 'serner2018', 'serner2020', 'aspetar2026Groin'],
+    titleZh: 'PLAC 复合撕脱分型评估与介入安全路径',
+    introZh: '对照展示 PLAC（锥状肌-耻骨前韧带-长收肌）真实断端分离间隙、锥状肌锚定作用（Type 3 vs Type 1）、大众保守优先原则与激素注射禁忌红线。',
+    refs: ['schilders2017', 'johnson2025', 'serner2020', 'aspetar2026Groin'],
     steps: [
-      { id: 'pl1_gap', stepNum: 1, range: [0.0, 0.34], titleZh: '步骤 1：辨认 PLAC 撕脱间隙与血肿', descZh: '3D 清晰呈现长收肌近端纤维软骨腱板自耻骨前撕脱回缩形成的间隙及局灶血肿。', landmarksZh: '耻骨联合前下方 · PLAC 分离间隙', pearlsZh: '必加扫斜轴位 3 mm 薄层 MRI 判断锥状肌是否仍相连（Type 3 回缩较小）。' },
-      { id: 'pl2_assess', stepNum: 2, range: [0.34, 0.68], titleZh: '步骤 2：保守优先 vs 选择性锚钉评估', descZh: '大众运动者即使完全撕脱仍以 Serner 2020 规范保守康复为主；仅极少数大回缩/顽固功能丧失者评估带线锚钉复位。', landmarksZh: '耻骨体前下方锚点（仅选择性）', pearlsZh: '切勿见“完全撕脱”字样即盲目决定手术，临床功能恢复潜力很高。' },
-      { id: 'pl3_heal', stepNum: 3, range: [0.68, 1.0], titleZh: '步骤 3：瘢痕桥接愈合与渐进负荷', descZh: '随疼痛消退与组织重塑，间隙由纤维瘢痕桥接闭合，依次解锁等长夹球、基础内收与长力臂离心。', landmarksZh: '桥接愈合连续性 · 无痛功能回归', pearlsZh: '重返常规运动前至少完成无痛 45° 夹球与双侧对称跨步测试。' },
+      { id: 'pl1_gap', stepNum: 1, range: [0.0, 0.34], titleZh: '步骤 1：专用斜轴 MRI 辨认 PLAC 间隙与分型', descZh: '3D 清晰呈现长收肌纤维软骨腱板自耻骨前撕脱回缩间隙与血肿，并同步对照锥状肌与耻骨肌连续性（Type 1–6）。', landmarksZh: '耻骨联合前下方 · 锥状肌锚点', pearlsZh: '常规正交 MRI 易漏诊，必须加扫平行耻骨弓 3 mm 薄层斜轴位！' },
+      { id: 'pl2_assess', stepNum: 2, range: [0.34, 0.68], titleZh: '步骤 2：保守优先 vs 选择性锚钉（严禁盲目激素）', descZh: '大众运动者多数完全撕脱仍适用 Serner 2020 规范保守康复；仅极少数大回缩/顽固功能丧失者转骨科评估锚钉修复。', landmarksZh: '耻骨体前下方锚点（仅选择性）', pearlsZh: 'PLAC Type 6 部分撕脱若误打激素注射极易进展为完全撕脱（Johnson 2025）！' },
+      { id: 'pl3_heal', stepNum: 3, range: [0.68, 1.0], titleZh: '步骤 3：瘢痕桥接愈合与六阶段进阶', descZh: '随疼痛回落与桥接重塑，按 Aspetar 六阶段 KPI 依次解锁无痛挤压、基础力量、长力臂离心与高速度任务。', landmarksZh: '桥接连续性 · 客观 KPI 通关', pearlsZh: '切勿凭“复查 MRI 还有点水肿”无限延后，应以功能耐受为核心决策依据。' },
     ],
   },
 };
