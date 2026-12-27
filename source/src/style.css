@@ -724,7 +724,8 @@ body.theme-light .acl-player-row {
   bottom: 62px;
 }
 
-.mt-row {
+.mt-row,
+.tele-row {
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -732,8 +733,17 @@ body.theme-light .acl-player-row {
   margin-bottom: 3px;
 }
 
-.mt-row:last-child {
+.mt-row:last-child,
+.tele-row:last-child {
   margin-bottom: 0;
+}
+
+.tele-badge {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--border);
+  font-size: 10.8px;
+  color: var(--text-muted);
 }
 
 .mt-val {

@@ -27,7 +27,7 @@ export const ADD_CAMERA_PRESETS = {
   pubicClose: { pos: [2.4, -0.35, 3.3], target: [0.78, -0.30, 0.36] },
   superiorPelvic: { pos: [2.8, 3.6, 5.2], target: [0.55, 0.25, 0.25] },
   rehabSqueeze: { pos: [12.8, 4.6, 8.6], target: [0.65, 0.2, 0.8] },
-  rehabSide: { pos: [1.6, 5.4, 15.8], target: [0.4, -0.35, -1.6] },
+  rehabSide: { pos: [-0.8, 5.2, 16.8], target: [-1.1, -0.35, -1.2] },
   rehabStanding: { pos: [6.8, -2.5, 11.4], target: [0.6, -3.5, 0.3] },
 };
 
