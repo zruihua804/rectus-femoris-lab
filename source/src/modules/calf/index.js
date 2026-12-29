@@ -39,6 +39,7 @@ import {
   createCalfRigPlugin,
   setCalfMuscleOpacity,
 } from './calfRig.js';
+import { bindInjuryVizBarEvents, renderInjuryVizBarHtml } from '../../core/pathologyViz.js';
 import {
   getCalfRefShort,
   renderCalfAxialCrossSectionSvg,
@@ -308,6 +309,7 @@ export function createCalfModule() {
       const inj = CALF_INJURY_PATTERNS.find((x) => x.id === state.activeInjuryId) || CALF_INJURY_PATTERNS[0];
       const gSpec = inj.gradeSpecs[state.injuryGrade];
       return `
+        ${renderInjuryVizBarHtml(ctx.viewer)}
         <div class="sec-card">
           <div class="btn-grid" style="margin-bottom:6px;">
             <button class="choice-btn ${state.showComparePanel ? 'active' : ''}" id="cf-toggle-compare">腓肠肌 vs 比目鱼肌对照</button>
@@ -646,6 +648,7 @@ export function createCalfModule() {
       state.showComparePanel = !state.showComparePanel;
       ctx.renderRightPanel();
     });
+    bindInjuryVizBarEvents(panelEl, ctx.viewer, () => ctx.renderRightPanel());
     panelEl.querySelector('#cf-toggle-rts')?.addEventListener('click', () => {
       state.showRtsOverview = !state.showRtsOverview;
       ctx.renderRightPanel();

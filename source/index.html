@@ -76,6 +76,19 @@
           <!-- Live Mini Telemetry HUD (Bottom-Left) -->
           <div class="mini-telemetry" id="mini-telemetry"></div>
 
+          <!-- Option D: 3D-to-2D Projected Medical Injury Leader-Line Callout -->
+          <div id="injury-callout-layer" class="injury-callout-layer hidden" aria-hidden="true">
+            <svg class="callout-svg" id="injury-callout-svg">
+              <line id="callout-line" x1="0" y1="0" x2="0" y2="0" />
+              <circle id="callout-dot" cx="0" cy="0" r="3.6" />
+            </svg>
+            <div class="callout-card" id="injury-callout-card">
+              <div class="callout-mode-tag" id="callout-mode-tag"></div>
+              <div class="callout-title" id="callout-title"></div>
+              <div class="callout-sub" id="callout-sub"></div>
+            </div>
+          </div>
+
           <!-- Playback Scrubber (Movement / Rehab Demo Mode) -->
           <div class="playback-bar hidden" id="playback-bar">
             <button id="btn-play-pause" class="play-btn" aria-label="播放或暂停动作">⏸</button>

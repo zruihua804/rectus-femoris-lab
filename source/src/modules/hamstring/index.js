@@ -36,6 +36,7 @@ import {
   createHamRigPlugin,
   setHamMuscleOpacity,
 } from './hamRig.js';
+import { bindInjuryVizBarEvents, renderInjuryVizBarHtml } from '../../core/pathologyViz.js';
 import {
   getHamRefShort,
   renderFifa11DrillSvg,
@@ -513,6 +514,7 @@ export function createHamstringModule() {
           ? inj.treatmentZh
           : inj.rehabZh;
       return `
+        ${renderInjuryVizBarHtml(ctx.viewer)}
         <div class="sec-card">
           <div class="sec-title">Askling I / II 型与七大损伤模式</div>
           <div class="btn-grid">
@@ -933,6 +935,7 @@ export function createHamstringModule() {
     });
 
     // Injury
+    bindInjuryVizBarEvents(panelEl, ctx.viewer, () => ctx.renderRightPanel());
     panelEl.querySelectorAll('[data-hm-inj]').forEach((b) => {
       b.addEventListener('click', () => selectInjuryPattern(b.dataset.hmInj));
     });

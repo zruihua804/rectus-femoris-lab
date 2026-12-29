@@ -746,6 +746,113 @@ body.theme-light .acl-player-row {
   color: var(--text-muted);
 }
 
+/* Option D: Dual-Mode Pathology & MRI-STIR Visualization */
+.viewport-stage.mri-stir-mode {
+  background: radial-gradient(circle at 48% 46%, #0b192c 0%, #050a14 68%, #02040a 100%) !important;
+}
+
+.inj-viz-card {
+  border-color: rgba(56, 189, 248, 0.34);
+}
+
+.inj-viz-legend {
+  font-size: 10.4px;
+  line-height: 1.45;
+  color: var(--text-muted);
+  padding: 4px 7px;
+  border-radius: 6px;
+  background: rgba(15, 23, 42, 0.45);
+}
+
+body.theme-light .inj-viz-legend {
+  background: rgba(241, 245, 249, 0.85);
+}
+
+.injury-callout-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 12;
+  overflow: hidden;
+}
+
+.app-shell.focus-view .injury-callout-layer {
+  display: none !important;
+}
+
+.callout-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.callout-card {
+  position: absolute;
+  left: 0;
+  top: 0;
+  max-width: 224px;
+  min-width: 132px;
+  padding: 6px 9px;
+  border-radius: 8px;
+  background: rgba(9, 16, 29, 0.84);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  border-left: 3px solid #f43f5e;
+  backdrop-filter: blur(8px);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.38);
+  transform: translate(0, 0);
+  will-change: transform;
+}
+
+body.theme-light .callout-card {
+  background: rgba(255, 255, 255, 0.90);
+  border-color: rgba(15, 23, 42, 0.16);
+  color: #0f172a;
+}
+
+.callout-mode-tag {
+  font-size: 9.4px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  color: #fda4af;
+  margin-bottom: 1px;
+}
+
+.callout-title {
+  font-size: 11.4px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: #f8fafc;
+}
+
+body.theme-light .callout-title {
+  color: #0f172a;
+}
+
+.callout-sub {
+  font-size: 10px;
+  line-height: 1.3;
+  color: #94a3b8;
+  margin-top: 2px;
+}
+
+body.theme-light .callout-sub {
+  color: #475569;
+}
+
+@media (max-width: 768px) {
+  .callout-card {
+    max-width: 172px;
+    padding: 4px 7px;
+  }
+  .callout-title {
+    font-size: 10.4px;
+  }
+  .callout-sub {
+    font-size: 9px;
+  }
+}
+
 .mt-val {
   font-family: var(--font-mono);
   font-weight: 700;

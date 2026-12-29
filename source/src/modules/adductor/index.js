@@ -44,6 +44,7 @@ import {
   createAdductorRigPlugin,
   setAddMuscleOpacity,
 } from './addRig.js';
+import { bindInjuryVizBarEvents, renderInjuryVizBarHtml } from '../../core/pathologyViz.js';
 import {
   getAddRefShort,
   renderAddAxialCrossSectionSvg,
@@ -324,6 +325,7 @@ export function createAdductorModule() {
       const inj = ADD_INJURY_PATTERNS.find((x) => x.id === state.activeInjuryId) || ADD_INJURY_PATTERNS[0];
       const gSpec = inj.gradeSpecs[state.injuryGrade];
       return `
+        ${renderInjuryVizBarHtml(ctx.viewer)}
         <div class="sec-card">
           <div class="btn-grid btn-grid-3" style="margin-bottom:6px;">
             <button class="choice-btn ${state.showRedFlags ? 'active' : ''}" id="ad-toggle-flags" style="text-align:center;">红旗必排清单</button>
@@ -718,6 +720,7 @@ export function createAdductorModule() {
     });
 
     // Injury
+    bindInjuryVizBarEvents(panelEl, ctx.viewer, () => ctx.renderRightPanel());
     panelEl.querySelector('#ad-toggle-flags')?.addEventListener('click', () => { state.showRedFlags = !state.showRedFlags; ctx.renderRightPanel(); });
     panelEl.querySelector('#ad-toggle-plac')?.addEventListener('click', () => { state.showPlacTable = !state.showPlacTable; ctx.renderRightPanel(); });
     panelEl.querySelector('#ad-toggle-rts')?.addEventListener('click', () => { state.showRtsOverview = !state.showRtsOverview; ctx.renderRightPanel(); });

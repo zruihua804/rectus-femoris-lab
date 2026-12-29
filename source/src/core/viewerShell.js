@@ -31,9 +31,13 @@ export class LowerLimbViewer {
       currentCameraPreset: 'obliqueFront',
       selectedStructureId: null,
       rehabPostureVisible: false,
+      injuryVizMode: 'anatomy',
+      showInjuryCallout: true,
       layers: { bones: true },
       moduleState: {},
     };
+
+    this.injuryCalloutSpec = null;
 
     this.plugins = new Map();
     this.builtRigs = new Map();
@@ -307,6 +311,8 @@ export class LowerLimbViewer {
     this.cameraPresets = plugin.cameraPresets || {};
     this.visualPresets = plugin.visualPresets || {};
     this.state.selectedStructureId = null;
+    this.injuryCalloutSpec = null;
+    this._syncMriStageClass();
     this.userHiddenIds.clear();
     this.state.layers = { bones: true, ...(plugin.defaultLayers || {}) };
     this.state.moduleState = { ...(plugin.defaultModuleState || {}) };
@@ -584,6 +590,26 @@ export class LowerLimbViewer {
 
   setModuleState(patch) {
     Object.assign(this.state.moduleState, patch);
+    this._syncMriStageClass();
+  }
+
+  setInjuryVizMode(mode) {
+    this.state.injuryVizMode = mode === 'mri' ? 'mri' : 'anatomy';
+    this._syncMriStageClass();
+    this.syncActiveRig();
+  }
+
+  setShowInjuryCallout(enabled) {
+    this.state.showInjuryCallout = Boolean(enabled);
+    this._updateInjuryCalloutOverlay();
+  }
+
+  _syncMriStageClass() {
+    if (typeof document === 'undefined') return;
+    const stage = this.canvas?.parentElement;
+    if (!stage) return;
+    const hasInjury = Boolean(this.state.moduleState?.activeInjuryId);
+    stage.classList.toggle('mri-stir-mode', hasInjury && this.state.injuryVizMode === 'mri');
   }
 
   setRehabPostureVisible(visible) {
@@ -1027,9 +1053,82 @@ export class LowerLimbViewer {
     if (!this.activePlugin || !this.activeRig) return;
     this.activePlugin.update(this.activeRig, this.getWorldAnchors(), {
       ...this.state.moduleState,
+      injuryVizMode: this.state.injuryVizMode,
       pose: this.state.pose,
       animTimeSec: this.animTimeSec,
     });
+    this.injuryCalloutSpec = this.activeRig.lastInjuryCallout || null;
+    this._syncMriStageClass();
+  }
+
+  _updateInjuryCalloutOverlay() {
+    if (typeof document === 'undefined') return;
+    const layer = document.getElementById('injury-callout-layer');
+    if (!layer) return;
+    const spec = this.injuryCalloutSpec;
+    if (!spec || !spec.visible || !this.state.showInjuryCallout || !this.state.moduleState?.activeInjuryId) {
+      layer.classList.add('hidden');
+      return;
+    }
+    const parent = this.canvas?.parentElement;
+    if (!parent) return;
+    const w = parent.clientWidth;
+    const h = parent.clientHeight;
+    if (w < 100 || h < 100) return;
+
+    const proj = spec.worldPos.clone().project(this.camera);
+    if (proj.z > 1 || proj.z < -1) {
+      layer.classList.add('hidden');
+      return;
+    }
+
+    const ax = (proj.x * 0.5 + 0.5) * w;
+    const ay = (-proj.y * 0.5 + 0.5) * h;
+
+    layer.classList.remove('hidden');
+    const cardEl = document.getElementById('injury-callout-card');
+    const lineEl = document.getElementById('callout-line');
+    const dotEl = document.getElementById('callout-dot');
+    const modeTagEl = document.getElementById('callout-mode-tag');
+    const titleEl = document.getElementById('callout-title');
+    const subEl = document.getElementById('callout-sub');
+
+    if (modeTagEl) {
+      modeTagEl.textContent = spec.modeTag || '';
+      modeTagEl.style.color = spec.isMri ? '#7dd3fc' : spec.accent === '#f59e0b' ? '#fcd34d' : '#fda4af';
+    }
+    if (titleEl) titleEl.textContent = spec.title || '';
+    if (subEl) subEl.textContent = spec.sub || '';
+    if (cardEl) cardEl.style.borderLeftColor = spec.accent || '#f43f5e';
+
+    const cardW = cardEl?.offsetWidth || 190;
+    const cardH = cardEl?.offsetHeight || 54;
+    const isMobile = w < 640;
+    const preferRight = ax < w * 0.52;
+    const offX = preferRight ? (isMobile ? 42 : 76) : -(cardW + (isMobile ? 42 : 76));
+    const offY = ay < h * 0.45 ? 36 : -(cardH + 36);
+
+    const cx = Math.max(12, Math.min(w - cardW - 12, ax + offX));
+    const cy = Math.max(isMobile ? 102 : 90, Math.min(h - cardH - (isMobile ? 96 : 112), ay + offY));
+    if (cardEl) cardEl.style.transform = `translate(${cx.toFixed(1)}px, ${cy.toFixed(1)}px)`;
+
+    const lx = preferRight ? cx : cx + cardW;
+    const ly = cy + cardH * 0.5;
+    if (lineEl) {
+      lineEl.setAttribute('x1', ax.toFixed(1));
+      lineEl.setAttribute('y1', ay.toFixed(1));
+      lineEl.setAttribute('x2', lx.toFixed(1));
+      lineEl.setAttribute('y2', ly.toFixed(1));
+      lineEl.setAttribute('stroke', spec.isMri ? '#38bdf8' : spec.accent || '#f43f5e');
+      lineEl.setAttribute('stroke-opacity', '0.85');
+    }
+    if (dotEl) {
+      dotEl.setAttribute('cx', ax.toFixed(1));
+      dotEl.setAttribute('cy', ay.toFixed(1));
+      dotEl.setAttribute('fill', spec.isMri ? '#e0f2fe' : spec.accent || '#f43f5e');
+      dotEl.setAttribute('stroke', '#09101d');
+      dotEl.setAttribute('stroke-width', '1.4');
+    }
   }
 
   _initInteraction() {
@@ -1113,6 +1212,7 @@ export class LowerLimbViewer {
       }
 
       this.controls.update();
+      this._updateInjuryCalloutOverlay();
       this.renderer.render(this.scene, this.camera);
     };
     requestAnimationFrame(tick);

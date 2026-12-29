@@ -143,6 +143,76 @@ function createAnatomicalTextures() {
     achCtx.fillRect(x, 0, 2, 256);
   }
 
+  // 4. Feathery pennate edema alpha mask (MRI STIR & anatomy edema)
+  const edC = makeCanvas(256, 256);
+  const edCtx = edC.getContext('2d');
+  edCtx.fillStyle = '#000000';
+  edCtx.fillRect(0, 0, 256, 256);
+  for (let y = 0; y < 256; y++) {
+    const v = y / 255;
+    const envY = Math.pow(Math.sin(v * Math.PI), 0.72);
+    const wave = 0.68 + 0.32 * Math.sin(v * Math.PI * 19.0 + Math.cos(v * 31.0) * 1.4);
+    const alpha = Math.max(0, Math.min(255, Math.round(envY * wave * 255)));
+    const g = edCtx.createLinearGradient(0, y, 256, y);
+    g.addColorStop(0.0, 'rgba(0,0,0,0)');
+    g.addColorStop(0.18, `rgba(${alpha},${alpha},${alpha},1)`);
+    g.addColorStop(0.50, `rgba(${Math.min(255, Math.round(alpha * 1.1))},${Math.min(255, Math.round(alpha * 1.1))},${Math.min(255, Math.round(alpha * 1.1))},1)`);
+    g.addColorStop(0.82, `rgba(${alpha},${alpha},${alpha},1)`);
+    g.addColorStop(1.0, 'rgba(0,0,0,0)');
+    edCtx.fillStyle = g;
+    edCtx.fillRect(0, y, 256, 1);
+  }
+  // diagonal feathery streaks mimicking intramuscular pennate edema
+  edCtx.strokeStyle = 'rgba(255,255,255,0.42)';
+  for (let i = -128; i < 384; i += 9) {
+    edCtx.lineWidth = (i % 18 === 0) ? 2.4 : 1.3;
+    edCtx.beginPath();
+    edCtx.moveTo(0, i);
+    edCtx.lineTo(128, i + 42);
+    edCtx.lineTo(256, i);
+    edCtx.stroke();
+  }
+
+  // 5. Organic clotted hemorrhage mottled texture (deep crimson-burgundy, never neon)
+  const hmC = makeCanvas(256, 256);
+  const hmCtx = hmC.getContext('2d');
+  const hmGrad = hmCtx.createLinearGradient(0, 0, 0, 256);
+  hmGrad.addColorStop(0.0, '#69171e');
+  hmGrad.addColorStop(0.5, '#4c0f15');
+  hmGrad.addColorStop(1.0, '#7a1f28');
+  hmCtx.fillStyle = hmGrad;
+  hmCtx.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 95; i++) {
+    const x = (i * 73) % 256;
+    const y = (i * 41) % 256;
+    const r = 10 + (i % 22);
+    const rg = hmCtx.createRadialGradient(x, y, 1, x, y, r);
+    rg.addColorStop(0.0, i % 3 === 0 ? 'rgba(180,38,48,0.48)' : 'rgba(38,6,10,0.52)');
+    rg.addColorStop(1.0, 'rgba(80,15,20,0)');
+    hmCtx.fillStyle = rg;
+    hmCtx.beginPath();
+    hmCtx.arc(x, y, r, 0, Math.PI * 2);
+    hmCtx.fill();
+  }
+
+  // 6. Fluid-rim effusion gradient texture (for crescentic intermuscular / cleft fluid)
+  const flC = makeCanvas(256, 256);
+  const flCtx = flC.getContext('2d');
+  const flGrad = flCtx.createLinearGradient(0, 0, 256, 0);
+  flGrad.addColorStop(0.0, '#000000');
+  flGrad.addColorStop(0.18, '#a0a0a0');
+  flGrad.addColorStop(0.5, '#ffffff');
+  flGrad.addColorStop(0.82, '#a0a0a0');
+  flGrad.addColorStop(1.0, '#000000');
+  flCtx.fillStyle = flGrad;
+  flCtx.fillRect(0, 0, 256, 256);
+  for (let y = 0; y < 256; y++) {
+    const v = y / 255;
+    const rim = Math.sin(v * Math.PI);
+    flCtx.fillStyle = `rgba(0,0,0,${(1 - Math.pow(rim, 0.55)).toFixed(3)})`;
+    flCtx.fillRect(0, y, 256, 1);
+  }
+
   const wrapTex = (canvas, isColor = true) => {
     const t = new THREE.CanvasTexture(canvas);
     t.wrapS = THREE.ClampToEdgeWrapping;
@@ -162,6 +232,9 @@ function createAnatomicalTextures() {
     muscleMapDeep: wrapTex(mDeep, true),
     muscleMapRose: wrapTex(mRose, true),
     achillesUnifiedTex: wrapTex(achC, true),
+    featheryEdemaAlpha: wrapTex(edC, false),
+    hemorrhageMap: wrapTex(hmC, true),
+    cleftFluidAlpha: wrapTex(flC, false),
   };
 }
 
@@ -754,6 +827,109 @@ export function createMaterials() {
       metalness: 0.06,
       transparent: true,
       opacity: 0.95,
+      side: THREE.DoubleSide,
+    }),
+    // Option D — Dual-Mode Pathology & MRI-STIR Materials (cloned per rig instance)
+    pathEdemaAnatomy: new THREE.MeshStandardMaterial({
+      color: 0xf9a8d4,
+      alphaMap: tex.featheryEdemaAlpha || null,
+      emissive: 0x9d174d,
+      emissiveIntensity: 0.22,
+      roughness: 0.65,
+      metalness: 0.0,
+      transparent: true,
+      opacity: 0.44,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    }),
+    pathEdemaStir: new THREE.MeshBasicMaterial({
+      color: 0x7dd3fc,
+      alphaMap: tex.featheryEdemaAlpha || null,
+      transparent: true,
+      opacity: 0.78,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    }),
+    pathTearAnatomy: new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: tex.hemorrhageMap || null,
+      emissive: 0x3b0a0e,
+      emissiveIntensity: 0.26,
+      roughness: 0.58,
+      metalness: 0.02,
+      transparent: true,
+      opacity: 0.94,
+      side: THREE.DoubleSide,
+    }),
+    pathTearStir: new THREE.MeshStandardMaterial({
+      color: 0xe0f2fe,
+      emissive: 0x38bdf8,
+      emissiveIntensity: 0.85,
+      roughness: 0.25,
+      metalness: 0.0,
+      transparent: true,
+      opacity: 0.92,
+      side: THREE.DoubleSide,
+    }),
+    pathFluidAnatomy: new THREE.MeshStandardMaterial({
+      color: 0x9f1239,
+      alphaMap: tex.cleftFluidAlpha || null,
+      emissive: 0x4c0519,
+      emissiveIntensity: 0.28,
+      roughness: 0.22,
+      metalness: 0.08,
+      transparent: true,
+      opacity: 0.66,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    }),
+    pathFluidStir: new THREE.MeshBasicMaterial({
+      color: 0xe0f2fe,
+      alphaMap: tex.cleftFluidAlpha || null,
+      transparent: true,
+      opacity: 0.86,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    }),
+    pathTendinopathyAnatomy: new THREE.MeshStandardMaterial({
+      color: 0xd97706,
+      emissive: 0x78350f,
+      emissiveIntensity: 0.22,
+      roughness: 0.52,
+      metalness: 0.04,
+      transparent: true,
+      opacity: 0.92,
+      side: THREE.DoubleSide,
+    }),
+    pathTendinopathyStir: new THREE.MeshStandardMaterial({
+      color: 0x93c5fd,
+      emissive: 0x0ea5e9,
+      emissiveIntensity: 0.62,
+      roughness: 0.30,
+      metalness: 0.0,
+      transparent: true,
+      opacity: 0.86,
+      side: THREE.DoubleSide,
+    }),
+    pathBmeAnatomy: new THREE.MeshBasicMaterial({
+      color: 0xf43f5e,
+      transparent: true,
+      opacity: 0.32,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    }),
+    pathBmeStir: new THREE.MeshBasicMaterial({
+      color: 0x7dd3fc,
+      transparent: true,
+      opacity: 0.66,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    }),
+    pathMriSlicePlane: new THREE.MeshBasicMaterial({
+      color: 0x38bdf8,
+      transparent: true,
+      opacity: 0.13,
+      depthWrite: false,
       side: THREE.DoubleSide,
     }),
   };

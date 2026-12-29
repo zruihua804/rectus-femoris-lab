@@ -2086,4 +2086,142 @@ console.log(
   `✓ AL strict zero-knee-lever invariance, Neumann 2010 torque inversion (${neuFlex.muscles.adductorLongus.hipSagittalMaCm}→${neuExt.muscles.adductorLongus.hipSagittalMaCm} cm), ` +
     `Aspetar 2026 6-phase rehab, Doha 5-step exam, multimodal imaging & 18 Adductor citations (total ${Object.keys(ALL_REFERENCES).length} refs) verified\n`
 );
+
+// ============================================================================
+// 9. OPTION D — UNIFIED DUAL-MODE PATHOLOGY & MRI-STIR VERIFICATION SUITE
+// ============================================================================
+console.log('Running Option D dual-mode Pathology & MRI-STIR verification suite...');
+
+const countTorusInPathViz = (pv) => {
+  let n = 0;
+  pv.group.traverse((o) => {
+    if (o.isMesh && o.geometry?.type === 'TorusGeometry') n++;
+  });
+  return n;
+};
+for (const [label, sys] of [
+  ['RF', rfSys],
+  ['Hamstring', hamSys],
+  ['Calf', calfSys],
+  ['Adductor', addSys],
+]) {
+  assert.ok(sys.layers.pathViz, `${label} rig missing shared pathViz`);
+  assert.equal(countTorusInPathViz(sys.layers.pathViz), 0, `${label} pathViz must contain ZERO TorusGeometry red rings!`);
+  assert.equal(sys.layers.injTearRing, undefined, `${label} must remove legacy injTearRing`);
+  assert.equal(sys.layers.injRing, undefined, `${label} must remove legacy injRing`);
+}
+
+const wpGen = (o) => o.getWorldPosition(new THREE.Vector3());
+const assertFiniteCallout = (callout, label) => {
+  assert.ok(callout && callout.visible === true, `${label}: missing visible callout`);
+  assert.ok(
+    Number.isFinite(callout.worldPos.x) && Number.isFinite(callout.worldPos.y) && Number.isFinite(callout.worldPos.z),
+    `${label}: non-finite callout worldPos`
+  );
+  assert.ok(callout.title && callout.modeTag && callout.sub, `${label}: empty callout text`);
+};
+const assertNoNaN = (root, label) => {
+  root.traverse((o) => {
+    if (o.isMesh && o.geometry?.attributes?.position) {
+      const arr = o.geometry.attributes.position.array;
+      for (let i = 0; i < arr.length; i++) {
+        assert.ok(Number.isFinite(arr[i]), `${label}: NaN vertex`);
+      }
+    }
+  });
+};
+
+// 9a. RF dual-mode checks
+const rfQ = femurGroup.getWorldQuaternion(new THREE.Quaternion());
+const rfAnc = {
+  aiisWorld: wpGen(pNodes.aiis), acetabBackWorld: wpGen(pNodes.acetabBack), acetabMidWorld: wpGen(pNodes.acetabMid),
+  acetabAntWorld: wpGen(pNodes.acetabAnt), iliopsoasOrigWorld: wpGen(pNodes.ilio), ischialWorld: wpGen(pNodes.ischial),
+  patellaSupWorld: wpGen(patProbes.sup), patellaAntWorld: wpGen(patProbes.ant), patellaApexWorld: wpGen(patProbes.apex),
+  tibialTuberosityWorld: wpGen(tibProbes.tub), pesAnserinusWorld: wpGen(tibProbes.pes), trochleaPulleyWorld: wpGen(fNodes.pulley),
+  femurProximalAntWorld: wpGen(fNodes.proxAnt), femurMidAntWorld: wpGen(fNodes.midAnt), femurDistalAntWorld: wpGen(fNodes.distAnt),
+  femurLateralWorld: { top: wpGen(fNodes.latTop), mid: wpGen(fNodes.latMid) }, femurMedialWorld: { top: wpGen(fNodes.medTop), mid: wpGen(fNodes.medMid) },
+  lesserTrochWorld: wpGen(fNodes.lt), pouchPosWorld: wpGen(fNodes.pouch), pouchQuatWorld: rfQ,
+  thighMedialAxisWorld: new THREE.Vector3(1, 0, 0).applyQuaternion(rfQ),
+  thighAnteriorAxisWorld: new THREE.Vector3(0, 0, 1).applyQuaternion(rfQ),
+};
+for (const injId of ['proximalDirect', 'intratendinous', 'degloving', 'myofascial', 'distalTendon']) {
+  for (const mode of ['anatomy', 'mri']) {
+    updateRectusFemorisSystem(rfSys, rfAnc, { activeInjuryId: injId, injuryGrade: injId === 'proximalDirect' ? 4 : 3, injuryVizMode: mode, animTimeSec: 0.5 });
+    assertNoNaN(rfSys.layers.pathViz.group, `RF ${injId}/${mode}`);
+    assert.equal(rfSys.layers.pathViz.parts.mriSliceGroup.visible, mode === 'mri', `RF ${injId}/${mode} slice plane mismatch`);
+    assertFiniteCallout(rfSys.lastInjuryCallout, `RF ${injId}/${mode}`);
+  }
+}
+updateRectusFemorisSystem(rfSys, rfAnc, { activeInjuryId: null, injuryVizMode: 'mri' });
+assert.equal(rfSys.lastInjuryCallout, null, 'RF callout must be null when no injury active');
+
+// 9b. Hamstring dual-mode checks
+const hmQ = hFem.group.getWorldQuaternion(new THREE.Quaternion());
+const hmAnc = {
+  ischialConjointWorld: wpGen(hPN.ischialConjoint), ischialSTMedialWorld: wpGen(hPN.ischialSTMedial), ischialSMWorld: wpGen(hPN.ischialSM),
+  sciaticNotchWorld: wpGen(hPN.sciaticNotch), gluteMaxOrigWorld: wpGen(hPN.gluteMaxOrig), adductorOrigWorld: wpGen(hPN.adductorOrig),
+  greaterTrochPostWorld: wpGen(hFN.greaterTrochPost), femurProxPostWorld: wpGen(hFN.proxPost), femurMidPostWorld: wpGen(hFN.midPost),
+  femurDistPostWorld: wpGen(hFN.distPost), bfshTopWorld: wpGen(hFN.bfshTop), bfshMidWorld: wpGen(hFN.bfshMid), bfshLowWorld: wpGen(hFN.bfshLow),
+  poplitealCenterWorld: wpGen(hFN.poplitealCenter), medCondylePostWorld: wpGen(hFN.medCondylePost), latCondylePostWorld: wpGen(hFN.latCondylePost),
+  pesAnserinusSTWorld: wpGen(hTN.pesAnserinusST), smDirectWorld: wpGen(hTN.smDirect), smAnteriorWorld: wpGen(hTN.smAnterior),
+  smObliquePopWorld: wpGen(hTN.smObliquePop), fibulaHeadWorld: wpGen(hTN.fibulaHead), fibulaHeadApexWorld: wpGen(hTN.fibulaApex),
+  gastrocDistWorld: wpGen(hTN.gastrocDist),
+  thighMedialAxisWorld: new THREE.Vector3(1, 0, 0).applyQuaternion(hmQ),
+  thighAnteriorAxisWorld: new THREE.Vector3(0, 0, 1).applyQuaternion(hmQ),
+};
+for (const injId of ['bflhIntratendinous', 'distalTJunction', 'proximalAvulsion', 'proximalTendinopathy']) {
+  for (const mode of ['anatomy', 'mri']) {
+    updateHamstringSystem(hamSys, hmAnc, { activeInjuryId: injId, injuryGrade: injId === 'proximalAvulsion' ? 4 : 3, injuryVizMode: mode, animTimeSec: 0.5 });
+    assertNoNaN(hamSys.layers.pathViz.group, `HM ${injId}/${mode}`);
+    assert.equal(hamSys.layers.pathViz.parts.mriSliceGroup.visible, mode === 'mri', `HM ${injId}/${mode} slice plane mismatch`);
+    assertFiniteCallout(hamSys.lastInjuryCallout, `HM ${injId}/${mode}`);
+  }
+}
+
+// 9c. Calf dual-mode checks (including G2 tendinopathy vs G4 true split rupture)
+const cfQ = cfTib.group.getWorldQuaternion(new THREE.Quaternion());
+const cfAnc = {
+  medFemCondylePostWorld: wpGen(cfFN.medCondylePost), latFemCondylePostWorld: wpGen(cfFN.latCondylePost),
+  fibulaHeadWorld: wpGen(cfTN.fibulaHead), fibulaHeadApexWorld: wpGen(cfTN.fibulaApex),
+  soleusFibHeadWorld: wpGen(cfTN.soleusFibHead), soleusTibLineWorld: wpGen(cfTN.soleusTibLine),
+  soleusMidPostWorld: wpGen(cfTN.soleusMidPost), soleusDistPostWorld: wpGen(cfTN.soleusDistPost),
+  ankleJointCenterWorld: wpGen(cfTN.ankleJointCenter), suralProxWorld: wpGen(cfTN.suralProx), suralDistWorld: wpGen(cfTN.suralDist),
+  calcanealTubPostWorld: wpGen(cfAN.calcPost), calcanealTubMedWorld: wpGen(cfAN.calcMed), calcanealTubLatWorld: wpGen(cfAN.calcLat),
+  forefootPlantarWorld: wpGen(cfAN.forefootPlantar),
+  shinMedialAxisWorld: new THREE.Vector3(1, 0, 0).applyQuaternion(cfQ),
+  shinAnteriorAxisWorld: new THREE.Vector3(0, 0, 1).applyQuaternion(cfQ),
+};
+for (const [injId, gr] of [['tennisLeg', 3], ['soleusCentralTendon', 3], ['achillesMtjRupture', 2], ['achillesMtjRupture', 4]]) {
+  for (const mode of ['anatomy', 'mri']) {
+    updateCalfSystem(calfSys, cfAnc, { activeInjuryId: injId, injuryGrade: gr, injuryVizMode: mode, animTimeSec: 0.5 });
+    assertNoNaN(calfSys.layers.pathViz.group, `CF ${injId} G${gr}/${mode}`);
+    assert.equal(calfSys.layers.pathViz.parts.mriSliceGroup.visible, mode === 'mri', `CF ${injId} G${gr}/${mode} slice plane mismatch`);
+    assertFiniteCallout(calfSys.lastInjuryCallout, `CF ${injId} G${gr}/${mode}`);
+  }
+}
+
+// 9d. Adductor dual-mode checks
+const adQ = adFem.group.getWorldQuaternion(new THREE.Quaternion());
+const adAnc = {
+  pubicSymCenterWorld: wpGen(adPN.pubicSymCenter), pubicCrestAntWorld: wpGen(adPN.pubicCrestAnt), pubicTubercleWorld: wpGen(adPN.pubicTubercle),
+  asisWorld: wpGen(adPN.asis), pectinealLineWorld: wpGen(adPN.pectinealLine), pubicInfRamusWorld: wpGen(adPN.pubicInfRamus),
+  ischialRamusAdductorWorld: wpGen(adPN.ischialRamusAdductor), ischialTubAdductorWorld: wpGen(adPN.ischialTubAdductor),
+  iliopectinealEminenceWorld: wpGen(adPN.iliopectinealEminence), rectusAbdTopWorld: wpGen(adPN.rectusAbdTop), iliopsoasOrigWorld: wpGen(adPN.ilio),
+  lesserTrochWorld: wpGen(adFN.lt), pectinealFemurWorld: wpGen(adFN.pectinealFemur), lineaAsperaProxWorld: wpGen(adFN.lineaAsperaProx),
+  lineaAsperaAlTopWorld: wpGen(adFN.lineaAsperaAlTop), lineaAsperaMidWorld: wpGen(adFN.lineaAsperaMid), lineaAsperaAlBotWorld: wpGen(adFN.lineaAsperaAlBot),
+  lineaAsperaDistWorld: wpGen(adFN.lineaAsperaDist), adductorTubercleWorld: wpGen(adFN.adductorTubercle),
+  gracilisKneeGuideWorld: wpGen(adFN.gracilisKneeGuide), pesAnserinusWorld: wpGen(adTN.pes),
+  thighMedialAxisWorld: new THREE.Vector3(1, 0, 0).applyQuaternion(adQ),
+  thighAnteriorAxisWorld: new THREE.Vector3(0, 0, 1).applyQuaternion(adQ),
+};
+for (const injId of ['placAvulsion', 'pubicOsteitis', 'inguinalGroin', 'chronicAdductorPain']) {
+  for (const mode of ['anatomy', 'mri']) {
+    updateAdductorSystem(addSys, adAnc, { activeInjuryId: injId, injuryGrade: injId === 'placAvulsion' ? 4 : 2, injuryVizMode: mode, animTimeSec: 0.5 });
+    assertNoNaN(addSys.layers.pathViz.group, `AD ${injId}/${mode}`);
+    assert.equal(addSys.layers.pathViz.parts.mriSliceGroup.visible, mode === 'mri', `AD ${injId}/${mode} slice plane mismatch`);
+    assertFiniteCallout(addSys.lastInjuryCallout, `AD ${injId}/${mode}`);
+  }
+}
+
+console.log('✓ Option D verified across all 4 modules: ZERO red TorusGeometry injury rings, dual-mode Anatomy/MRI-STIR textures, slice plane toggling & projected leader-line callouts valid\n');
 console.log('ALL CHECKS PASSED SUCCESSFULLY.');

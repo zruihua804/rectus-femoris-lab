@@ -17,6 +17,7 @@ import {
   updateTubeFromCurve,
 } from '../../core/math.js';
 import { buildTendonStripperTool } from '../../core/skeleton.js';
+import { buildPathologyRig, updatePathologyRig } from '../../core/pathologyViz.js';
 
 export const RF_CAMERA_PRESETS = {
   obliqueFront: { pos: [-3.9, -1.65, 6.4], target: [-0.08, -2.05, 0.15] },
@@ -196,16 +197,9 @@ export function buildRectusFemorisSystem(mats) {
   synergistGroup.add(iliopsoasMesh, vlMesh, vmMesh, hamstringsMesh);
   root.add(synergistGroup);
 
-  // 11. Injury Highlight Overlays (4-Grade scalable)
-  const injuryGroup = new THREE.Group();
-  injuryGroup.visible = false;
-  const injTearRing = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.042, 12, 28), mats.injuryTear.clone());
-  const injEdemaSleeve = new THREE.Mesh(createGridBufferGeometry(18, 16, true), mats.injuryEdema.clone());
-  const injCoreLesion = new THREE.Mesh(createGridBufferGeometry(14, 12, true), mats.injuryTear.clone());
-  const injDegloveShell = new THREE.Mesh(createGridBufferGeometry(20, 18, true), mats.injuryDegloving.clone());
-  const injMyofascialSheet = new THREE.Mesh(createGridBufferGeometry(16, 12, false), mats.injuryEdema.clone());
-  injuryGroup.add(injTearRing, injEdemaSleeve, injCoreLesion, injDegloveShell, injMyofascialSheet);
-  root.add(injuryGroup);
+  // 11. Dual-Mode 3D Pathology & MRI-STIR Visualization Rig (ZERO floating red rings!)
+  const pathViz = buildPathologyRig(mats);
+  root.add(pathViz.group);
 
   // 11b. Movement Danger Hotspot Glow
   const dangerGlowMesh = new THREE.Mesh(createGridBufferGeometry(16, 14, true), mats.dangerGlow.clone());
@@ -283,12 +277,7 @@ export function buildRectusFemorisSystem(mats) {
       vlMesh,
       vmMesh,
       hamstringsMesh,
-      injuryGroup,
-      injTearRing,
-      injEdemaSleeve,
-      injCoreLesion,
-      injDegloveShell,
-      injMyofascialSheet,
+      pathViz,
       dangerGlowMesh,
       aclGroup,
       aclHarvestStrip,
@@ -338,6 +327,7 @@ export function updateRectusFemorisSystem(rig, worldAnchors, state) {
     kneeFlexDeg = 5,
     activeInjuryId = null,
     injuryGrade = 2,
+    injuryVizMode = 'anatomy',
     aclActive = false,
     aclProgress = 0.12,
     aclLayerSpread = 0.45,
@@ -919,176 +909,159 @@ export function updateRectusFemorisSystem(rig, worldAnchors, state) {
   );
   layers.hamstringsMesh.material.opacity = 0.18 + ((synergistDemands.hamstrings || 30) / 100) * 0.46;
 
-  // 11. Update 4-Grade Injury Overlays (arc-length aligned with real tendon & belly zones)
+  // 11. Dual-Mode 3D Pathology & MRI-STIR Visualization (ZERO red torus rings!)
   if (activeInjuryId) {
-    layers.injuryGroup.visible = true;
-    const pulse = 0.86 + 0.14 * Math.sin(animTimeSec * 4.5);
-    const gradeScale = grade === 1 ? 0.55 : grade === 2 ? 0.85 : grade === 3 ? 1.18 : 1.38;
-    const halfSpanS = (grade === 1 ? 0.25 : grade === 2 ? 0.42 : grade === 3 ? 0.62 : 0.78);
-
-    layers.injTearRing.visible = false;
-    layers.injEdemaSleeve.visible = false;
-    layers.injCoreLesion.visible = false;
-    layers.injDegloveShell.visible = false;
-    layers.injMyofascialSheet.visible = false;
-
+    const halfSpanS = grade === 1 ? 0.24 : grade === 2 ? 0.38 : grade === 3 ? 0.56 : 0.72;
     const sCtFocus = lerp(s_ctStart, s_ctEnd, 0.55);
+    let pathSpec = null;
 
     if (activeInjuryId === 'proximalDirect') {
-      const gapS = grade === 4 ? L_direct * 0.55 : L_direct * 0.38;
-      layers.injTearRing.visible = grade >= 2;
-      layers.injTearRing.position.copy(ptAt(gapS));
-      layers.injTearRing.rotation.x = Math.PI / 2;
-      layers.injTearRing.scale.setScalar(0.65 * gradeScale * pulse);
-
-      layers.injCoreLesion.visible = true;
-      updateTubeFromCurve(
-        layers.injCoreLesion,
-        new THREE.CatmullRomCurve3([
-          aiisWorld.clone(),
-          ptAt(clamp(L_direct * (0.40 + grade * 0.15), 0.18, L_direct * 1.15)),
-        ]),
-        14,
-        12,
-        () => ({ rx: 0.075 * gradeScale, rz: 0.062 * gradeScale }),
-        medAxis
-      );
+      const pEnd = ptAt(clamp(L_direct * (0.42 + grade * 0.14), 0.18, L_direct * 1.15));
+      const pMid = aiisWorld.clone().lerp(pEnd, 0.5);
+      const isAvul = grade === 4;
+      pathSpec = {
+        vizMode: injuryVizMode,
+        kind: isAvul ? 'avulsion' : grade === 1 ? 'edema' : 'mtjTear',
+        grade,
+        curve: new THREE.CatmullRomCurve3([aiisWorld.clone().lerp(pEnd, 0.12), pMid, pEnd]),
+        gapCenter: aiisWorld.clone().lerp(pEnd, 0.36),
+        proxFace: aiisWorld.clone().lerp(pEnd, 0.14),
+        distFace: aiisWorld.clone().lerp(pEnd, 0.58),
+        gapLen: 0.24,
+        axisMed: medAxis,
+        axisAnt: antAxis,
+        radius: { rx: 0.088, rz: 0.072 },
+        animTimeSec,
+        callout: {
+          title: isAvul ? '直头近端撕脱 (AIIS)' : '直头游离腱损伤',
+          sub: isAvul ? `G4 · 残端毛糙回缩 · 局灶血肿` : `G${grade} · BAMIC ${grade === 1 ? '1c' : grade === 2 ? '2c' : '3c'} · 近端直头`,
+          pathologyTagZh: isAvul ? '解剖病理 · 完全撕脱' : '解剖病理 · 肌腱损伤',
+          mriTagZh: 'MRI STIR · 近端高信号',
+        },
+      };
     } else if (activeInjuryId === 'proximalReflected') {
-      layers.injTearRing.visible = grade >= 2;
-      layers.injTearRing.position.copy(acetabMidWorld);
-      layers.injTearRing.rotation.y = Math.PI / 2;
-      layers.injTearRing.scale.setScalar(0.65 * gradeScale * pulse);
-
-      layers.injCoreLesion.visible = true;
-      updateTubeFromCurve(
-        layers.injCoreLesion,
-        new THREE.CatmullRomCurve3([
-          acetabBackWorld.clone(),
-          acetabMidWorld.clone(),
-          acetabAntWorld.clone(),
-        ]),
-        14,
-        12,
-        () => ({ rx: 0.07 * gradeScale, rz: 0.056 * gradeScale }),
-        medAxis
-      );
+      pathSpec = {
+        vizMode: injuryVizMode,
+        kind: grade === 4 ? 'avulsion' : grade === 1 ? 'edema' : 'mtjTear',
+        grade,
+        curve: new THREE.CatmullRomCurve3([acetabBackWorld.clone(), acetabMidWorld.clone(), acetabAntWorld.clone()]),
+        axisMed: medAxis,
+        axisAnt: antAxis,
+        radius: { rx: 0.078, rz: 0.064 },
+        animTimeSec,
+        callout: {
+          title: '反折头髋臼上缘损伤',
+          sub: `G${grade} · 反折头走行区 · 易漏诊`,
+          pathologyTagZh: '解剖病理 · 游离腱损伤',
+          mriTagZh: 'MRI STIR · 髋臼上缘信号',
+        },
+      };
     } else if (activeInjuryId === 'centralMtj') {
-      layers.injEdemaSleeve.visible = true;
       const sA = Math.max(s_ctStart + 0.1, sCtFocus - halfSpanS);
       const sB = Math.min(s_ctEnd, sCtFocus + halfSpanS);
-      const mtjCurve = new THREE.CatmullRomCurve3([
-        ptAt(sA),
-        ptAt(0.5 * (sA + sB)),
-        ptAt(sB),
-      ]);
-      updateTubeFromCurve(
-        layers.injEdemaSleeve,
-        mtjCurve,
-        18,
-        16,
-        (u) => {
-          const env = Math.sin(u * Math.PI);
-          return { rx: (0.075 + 0.055 * env * pulse) * gradeScale, rz: (0.095 + 0.055 * env * pulse) * gradeScale };
+      pathSpec = {
+        vizMode: injuryVizMode,
+        kind: grade === 1 ? 'edema' : 'mtjTear',
+        grade,
+        curve: new THREE.CatmullRomCurve3([ptAt(sA), ptAt(0.5 * (sA + sB)), ptAt(sB)]),
+        axisMed: medAxis,
+        axisAnt: antAxis,
+        radius: { rx: 0.11, rz: 0.11 },
+        animTimeSec,
+        callout: {
+          title: '中央腱周围 MTJ 损伤',
+          sub: `G${grade} · 羽毛状水肿${grade >= 2 ? ' + 局部裂隙' : ''}`,
+          pathologyTagZh: '解剖病理 · MTJ 拉伤',
+          mriTagZh: 'MRI STIR · 羽毛状高信号',
         },
-        medAxis
-      );
+      };
     } else if (activeInjuryId === 'intratendinous') {
-      layers.injCoreLesion.visible = true;
       const sA = Math.max(s_ctStart + 0.1, sCtFocus - halfSpanS * 0.85);
       const sB = Math.min(s_ctEnd, sCtFocus + halfSpanS * 0.85);
-      const intraCurve = new THREE.CatmullRomCurve3([
-        ptAt(sA),
-        ptAt(0.5 * (sA + sB)),
-        ptAt(sB),
-      ]);
-      updateTubeFromCurve(
-        layers.injCoreLesion,
-        intraCurve,
-        14,
-        12,
-        (u) => ({
-          rx: 0.042 * gradeScale * (0.6 + 0.45 * Math.sin(u * Math.PI)),
-          rz: 0.092 * gradeScale * (0.6 + 0.45 * Math.sin(u * Math.PI)),
-        }),
-        medAxis
-      );
-      layers.injTearRing.visible = grade >= 2;
-      layers.injTearRing.position.copy(ptAt(grade === 4 ? lerp(s_ctStart, s_ctEnd, 0.42) : sCtFocus));
-      layers.injTearRing.rotation.x = Math.PI / 2;
-      layers.injTearRing.scale.setScalar(0.8 * gradeScale * pulse);
+      pathSpec = {
+        vizMode: injuryVizMode,
+        kind: 'intratendinous',
+        grade,
+        curve: new THREE.CatmullRomCurve3([ptAt(sA), ptAt(0.5 * (sA + sB)), ptAt(sB)]),
+        axisMed: medAxis,
+        axisAnt: antAxis,
+        radius: { rx: 0.095, rz: 0.095 },
+        animTimeSec,
+        callout: {
+          title: '肌内中央腱腱内撕裂',
+          sub: `G${grade} · 波浪松弛征 (Loss of tension)`,
+          pathologyTagZh: '解剖病理 · 腱内裂隙',
+          mriTagZh: 'MRI STIR · 腱内线状高信号',
+        },
+      };
     } else if (activeInjuryId === 'degloving') {
-      layers.injDegloveShell.visible = true;
       const sA = Math.max(s_innerStart + 0.08, sCtFocus - halfSpanS);
       const sB = Math.min(s_innerEnd - 0.08, sCtFocus + halfSpanS);
-      const degCurve = new THREE.CatmullRomCurve3([
-        ptAt(sA),
-        ptAt(0.5 * (sA + sB)),
-        ptAt(sB),
-      ]);
-      updateTubeFromCurve(
-        layers.injDegloveShell,
-        degCurve,
-        20,
-        18,
-        (u) => {
-          const env = Math.sin(u * Math.PI);
-          return { rx: (0.095 + 0.068 * env * pulse) * Math.min(1.25, gradeScale), rz: (0.088 + 0.06 * env * pulse) * Math.min(1.25, gradeScale) };
+      pathSpec = {
+        vizMode: injuryVizMode,
+        kind: 'fluidCrescent',
+        grade,
+        curve: new THREE.CatmullRomCurve3([ptAt(sA), ptAt(0.5 * (sA + sB)), ptAt(sB)]),
+        axisMed: medAxis,
+        axisAnt: antAxis,
+        radius: { rx: 0.125, rz: 0.11 },
+        animTimeSec,
+        callout: {
+          title: '肌中肌脱套样分离',
+          sub: `G${grade} · 内外羽状界面环形积液`,
+          pathologyTagZh: '解剖病理 · 脱套裂隙积液',
+          mriTagZh: 'MRI STIR · 环形液性高信号',
         },
-        medAxis
-      );
-      layers.injTearRing.visible = true;
-      layers.injTearRing.position.copy(ptAt(grade >= 4 ? lerp(s_innerStart, s_innerEnd, 0.35) : lerp(s_innerStart, s_innerEnd, 0.72)));
-      layers.injTearRing.rotation.x = Math.PI / 2;
-      layers.injTearRing.scale.setScalar(0.95 * gradeScale * pulse);
+      };
     } else if (activeInjuryId === 'myofascial') {
-      layers.injMyofascialSheet.visible = true;
-      const mfSegs = 16;
       const sMidMf = s_bellyStart + L_belly * 0.65;
-      const sMfA = Math.max(s_bellyStart + L_belly * 0.40, sMidMf - halfSpanS * 0.75);
-      const sMfB = Math.min(s_bellyEnd - 0.14, sMidMf + halfSpanS * 0.75);
-      const mfFrames = computeCurveFramesArc(rfCurve, sMfA, sMfB, totalLen, mfSegs, medAxis);
-      const pos = layers.injMyofascialSheet.geometry.attributes.position;
-      for (let i = 0; i <= mfSegs; i++) {
-        const f = mfFrames[i];
-        const s = i / mfSegs;
-        const { rx, rz } = outerRadiiAtArc(f.s);
-        const env = Math.sin(s * Math.PI);
-        for (let j = 0; j <= 12; j++) {
-          const frac = j / 12 - 0.5;
-          const ang = -Math.PI * 0.65 + frac * Math.PI * 0.72;
-          const cm = Math.cos(ang) * (rx + 0.025 * gradeScale * env * pulse);
-          const ca = Math.sin(ang) * (rz + 0.025 * gradeScale * env * pulse);
-          pos.setXYZ(
-            i * 13 + j,
-            f.pt.x + f.medial.x * cm + f.anterior.x * ca,
-            f.pt.y + f.medial.y * cm + f.anterior.y * ca,
-            f.pt.z + f.medial.z * cm + f.anterior.z * ca
-          );
-        }
-      }
-      pos.needsUpdate = true;
-      layers.injMyofascialSheet.geometry.computeVertexNormals();
+      const sMfA = Math.max(s_bellyStart + L_belly * 0.40, sMidMf - halfSpanS * 0.72);
+      const sMfB = Math.min(s_bellyEnd - 0.14, sMidMf + halfSpanS * 0.72);
+      const offPostLat = medAxis.clone().multiplyScalar(-0.14).addScaledVector(antAxis, -0.06);
+      pathSpec = {
+        vizMode: injuryVizMode,
+        kind: 'myofascial',
+        grade,
+        curve: new THREE.CatmullRomCurve3([
+          ptAt(sMfA).add(offPostLat),
+          ptAt(0.5 * (sMfA + sMfB)).add(offPostLat),
+          ptAt(sMfB).add(offPostLat),
+        ]),
+        axisMed: medAxis,
+        axisAnt: antAxis,
+        radius: { rx: 0.115, rz: 0.055 },
+        animTimeSec,
+        callout: {
+          title: '外周肌筋膜损伤',
+          sub: `G${grade} · 肌外膜薄层渗液 · 中央腱完整`,
+          pathologyTagZh: '解剖病理 · 肌筋膜渗液',
+          mriTagZh: 'MRI STIR · 外周薄带高信号',
+        },
+      };
     } else if (activeInjuryId === 'distalTendon') {
-      layers.injCoreLesion.visible = true;
       const sDistInj = grade >= 3 ? s_distalStart : s_distalStart + L_distal * 0.28;
-      updateTubeFromCurve(
-        layers.injCoreLesion,
-        new THREE.CatmullRomCurve3([ptAt(sDistInj), ptAt(lerp(sDistInj, totalLen, 0.5)), patellaSupWorld.clone()]),
-        14,
-        12,
-        (u) => ({
-          rx: 0.11 * Math.min(1.25, gradeScale) * (0.7 + 0.35 * Math.sin(u * Math.PI)),
-          rz: 0.036 * gradeScale * pulse,
-        }),
-        medAxis
-      );
-      layers.injTearRing.visible = grade >= 2;
-      layers.injTearRing.position.copy(pQTMid2);
-      layers.injTearRing.rotation.x = Math.PI / 2;
-      layers.injTearRing.scale.setScalar(0.85 * gradeScale * pulse);
+      const dCurve = new THREE.CatmullRomCurve3([ptAt(sDistInj), ptAt(lerp(sDistInj, totalLen, 0.5)), patellaSupWorld.clone()]);
+      pathSpec = {
+        vizMode: injuryVizMode,
+        kind: grade === 4 ? 'avulsion' : grade === 1 ? 'edema' : 'mtjTear',
+        grade,
+        curve: dCurve,
+        axisMed: medAxis,
+        axisAnt: antAxis,
+        radius: { rx: 0.11, rz: 0.052 },
+        animTimeSec,
+        callout: {
+          title: grade === 4 ? '远端股直肌腱断裂' : '远端腱性部分损伤',
+          sub: `G${grade} · 髌骨上极近侧浅层腱板`,
+          pathologyTagZh: grade === 4 ? '解剖病理 · 远端撕脱' : '解剖病理 · 远端撕裂',
+          mriTagZh: 'MRI STIR · 髌上浅层高信号',
+        },
+      };
     }
+
+    rig.lastInjuryCallout = updatePathologyRig(layers.pathViz, pathSpec);
   } else {
-    layers.injuryGroup.visible = false;
+    rig.lastInjuryCallout = updatePathologyRig(layers.pathViz, null);
   }
 
   // 11b. Movement Danger Hotspot Glow

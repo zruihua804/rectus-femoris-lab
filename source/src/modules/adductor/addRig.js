@@ -19,6 +19,7 @@ import {
   tagAnatomy,
   updateTubeFromCurve,
 } from '../../core/math.js';
+import { buildPathologyRig, updatePathologyRig } from '../../core/pathologyViz.js';
 
 export const ADD_CAMERA_PRESETS = {
   anteriorOblique: { pos: [4.6, -1.3, 6.2], target: [0.42, -1.65, 0.20] },
@@ -178,13 +179,9 @@ export function buildAdductorSystem(mats) {
   groinDiffGroup.add(inguinalLigMesh, iliopsoasGroinMesh, hipCapsuleRing);
   root.add(groinDiffGroup);
 
-  // 6. Injury Overlays & Real PLAC Avulsion Hematoma/Gap
-  const injuryGroup = new THREE.Group();
-  injuryGroup.visible = false;
-  const injRing = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.036, 12, 26), mats.injuryTear.clone());
-  const injHematoma = new THREE.Mesh(new THREE.SphereGeometry(0.16, 16, 12), mats.injuryTear.clone());
-  injuryGroup.add(injRing, injHematoma);
-  root.add(injuryGroup);
+  // 6. Dual-Mode 3D Pathology & MRI-STIR Visualization Rig (ZERO floating red rings!)
+  const pathViz = buildPathologyRig(mats);
+  root.add(pathViz.group);
 
   // 7. Clinical / Imaging Beacons (Doha 5-step exam / Multimodal Imaging Focus / PLAC selective anchor)
   const clinicalGroup = new THREE.Group();
@@ -231,9 +228,7 @@ export function buildAdductorSystem(mats) {
       inguinalLigMesh,
       iliopsoasGroinMesh,
       hipCapsuleRing,
-      injuryGroup,
-      injRing,
-      injHematoma,
+      pathViz,
       clinicalGroup,
       dohaBeacon,
       placAnchor,
@@ -285,6 +280,7 @@ export function updateAdductorSystem(rig, anchors, state = {}) {
   const {
     activeInjuryId = null,
     injuryGrade = 2,
+    injuryVizMode = 'anatomy',
     clinicalActive = false,
     clinicalProcedure = 'groinExamDoha',
     clinicalProgress = 0.12,
@@ -527,24 +523,156 @@ export function updateAdductorSystem(rig, anchors, state = {}) {
   );
   layers.hipCapsuleRing.position.set(0, 0, 0);
 
-  // --- 6. Injury Overlays (7 Groin Entities + Real PLAC Avulsion Gap!) ---
-  layers.injuryGroup.visible = Boolean(activeInjuryId) && !clinicalActive;
-  if (layers.injuryGroup.visible) {
-    const gScale = 0.78 + injuryGrade * 0.18;
-    let pInj = alTendEndPt.clone();
-    if (activeInjuryId === 'placAvulsion') pInj = alOrigBase.clone().addScaledVector(supAxis, -placGap * 0.5).addScaledVector(antAxis, 0.05);
-    else if (activeInjuryId === 'chronicAdductorPain') pInj = alTendStartPt.clone().lerp(alTendEndPt, 0.45);
-    else if (activeInjuryId === 'pubicOsteitis') pInj = pubicSymCenterWorld.clone().addScaledVector(antAxis, 0.06);
-    else if (activeInjuryId === 'inguinalGroin') pInj = asisWorld.clone().lerp(pubicTubercleWorld, 0.74).addScaledVector(antAxis, 0.06);
-    else if (activeInjuryId === 'iliopsoasGroin') pInj = ilioEm.clone().addScaledVector(antAxis, 0.04);
-    else if (activeInjuryId === 'hipJointFai') pInj = new THREE.Vector3(-0.02, 0.04, 0.18);
-
-    layers.injRing.position.copy(pInj);
-    layers.injRing.scale.setScalar(gScale);
-    layers.injRing.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), antAxis);
-    layers.injHematoma.visible = isPlacRupture || (activeInjuryId === 'adductorLongusProx' && injuryGrade >= 2);
-    layers.injHematoma.position.copy(pInj);
-    layers.injHematoma.scale.set(0.85 * gScale, isPlacRupture ? Math.max(0.5, placGap * 2.8) : 0.65 * gScale, 0.55 * gScale);
+  // --- 6. Dual-Mode 3D Pathology & MRI-STIR Visualization (ZERO red torus rings!) ---
+  if (activeInjuryId && !clinicalActive) {
+    let pathSpec = null;
+    if (activeInjuryId === 'adductorLongusProx') {
+      const alInjEnd = alTendEndPt.clone().lerp(alInsMid, 0.36);
+      pathSpec = {
+        vizMode: injuryVizMode,
+        kind: injuryGrade === 1 ? 'edema' : 'mtjTear',
+        grade: injuryGrade,
+        curve: mkCurve([alTendStartPt.clone().lerp(alTendEndPt, 0.45), alTendEndPt.clone(), alInjEnd]),
+        axisMed: medAxis,
+        axisAnt: antAxis,
+        radius: { rx: 0.115, rz: 0.088 },
+        animTimeSec: state.animTimeSec || 0,
+        callout: {
+          title: '长收肌近端 MTJ 急性拉伤',
+          sub: `G${injuryGrade} · 外展-伸髋偏心过载区`,
+          pathologyTagZh: '解剖病理 · 近端拉伤',
+          mriTagZh: 'MRI STIR · 羽毛状水肿',
+        },
+      };
+    } else if (activeInjuryId === 'placAvulsion') {
+      const gapLen = Math.max(0.18, placGap);
+      const gapC = alOrigBase.clone().lerp(alTendStartPt, 0.5).addScaledVector(antAxis, 0.04);
+      pathSpec = {
+        vizMode: injuryVizMode,
+        kind: injuryGrade >= 3 ? 'avulsion' : 'fluidCrescent',
+        grade: injuryGrade,
+        curve: mkCurve([alOrigBase.clone(), gapC, alTendStartPt.clone().addScaledVector(antAxis, 0.02)]),
+        gapCenter: gapC,
+        proxFace: alOrigBase.clone(),
+        distFace: alTendStartPt.clone(),
+        gapLen,
+        axisMed: medAxis,
+        axisAnt: antAxis,
+        radius: { rx: 0.13, rz: 0.095 },
+        sliceNormal: supAxis,
+        animTimeSec: state.animTimeSec || 0,
+        callout: {
+          title: 'PLAC 复合体撕脱',
+          sub: `G${injuryGrade} · 耻骨前韧带/长收肌间隙回缩`,
+          pathologyTagZh: '解剖病理 · 撕脱与血肿',
+          mriTagZh: 'MRI 斜轴 STIR · 裂隙液池',
+        },
+      };
+    } else if (activeInjuryId === 'chronicAdductorPain') {
+      pathSpec = {
+        vizMode: injuryVizMode,
+        kind: 'tendinopathy',
+        grade: injuryGrade,
+        curve: mkCurve([alOrigBase.clone(), alTendStartPt.clone().lerp(alTendEndPt, 0.55), alTendEndPt.clone()]),
+        axisMed: medAxis,
+        axisAnt: antAxis,
+        radius: { rx: 0.105, rz: 0.078 },
+        sliceNormal: supAxis,
+        animTimeSec: state.animTimeSec || 0,
+        callout: {
+          title: '慢性长收肌肌腱病',
+          sub: `近端腱梭形增粗 · 占 MRI 病变 ~77.3%`,
+          pathologyTagZh: '解剖病理 · 梭形增粗',
+          mriTagZh: 'MRI STIR · 止点高信号',
+        },
+      };
+    } else if (activeInjuryId === 'pubicOsteitis') {
+      const cleftCurve = mkCurve([
+        pubicSymCenterWorld.clone().addScaledVector(supAxis, -0.18).addScaledVector(antAxis, 0.03),
+        pubicSymCenterWorld.clone().lerp(pubicInfRamusWorld, 0.45).addScaledVector(antAxis, 0.03),
+      ]);
+      pathSpec = {
+        vizMode: injuryVizMode,
+        kind: 'boneMarrowEdema',
+        grade: injuryGrade,
+        center: pubicSymCenterWorld.clone().addScaledVector(antAxis, 0.02),
+        curve: injuryGrade >= 2 ? cleftCurve : null,
+        axisMed: medAxis,
+        axisAnt: antAxis,
+        radius: { rx: 0.24, rz: 0.22 },
+        sliceNormal: antAxis,
+        animTimeSec: state.animTimeSec || 0,
+        callout: {
+          title: '耻骨相关性痛 / 骨髓水肿',
+          sub: `BME 晕 + ${injuryGrade >= 2 ? '继发裂隙征参考' : '轻度应力反应'}`,
+          pathologyTagZh: '解剖病理 · 骨内充血',
+          mriTagZh: 'MRI STIR · 耻骨 BME 高信号',
+        },
+      };
+    } else if (activeInjuryId === 'inguinalGroin') {
+      const ingPt = asisWorld.clone().lerp(pubicTubercleWorld, 0.74).addScaledVector(antAxis, 0.04);
+      pathSpec = {
+        vizMode: injuryVizMode,
+        kind: 'wallBulge',
+        grade: injuryGrade,
+        center: ingPt,
+        curve: mkCurve([asisWorld.clone().lerp(pubicTubercleWorld, 0.62), ingPt, pubicTubercleWorld.clone()]),
+        axisMed: medAxis,
+        axisAnt: antAxis,
+        radius: { rx: 0.19, rz: 0.14 },
+        sliceNormal: antAxis,
+        animTimeSec: state.animTimeSec || 0,
+        callout: {
+          title: '腹股沟管后壁薄弱/膨隆',
+          sub: `Valsalva 动态超声首选（非静息 MRI）`,
+          pathologyTagZh: '解剖病理 · 后壁膨隆',
+          mriTagZh: '超声/MRI · 管壁动态评估',
+        },
+      };
+    } else if (activeInjuryId === 'iliopsoasGroin') {
+      const bursaCurve = mkCurve([
+        ilioEm.clone().addScaledVector(supAxis, 0.16),
+        ilioEm.clone().addScaledVector(antAxis, 0.04),
+        ilioEm.clone().lerp(lesserTrochWorld, 0.45),
+      ]);
+      pathSpec = {
+        vizMode: injuryVizMode,
+        kind: 'fluidCrescent',
+        grade: injuryGrade,
+        curve: bursaCurve,
+        axisMed: medAxis,
+        axisAnt: antAxis,
+        radius: { rx: 0.115, rz: 0.09 },
+        animTimeSec: state.animTimeSec || 0,
+        callout: {
+          title: '髂腰肌相关性痛 / 滑囊积液',
+          sub: `G${injuryGrade} · 髂耻滑囊扩张与肌腱激惹`,
+          pathologyTagZh: '解剖病理 · 滑囊渗液',
+          mriTagZh: 'MRI STIR · 滑囊液性高信号',
+        },
+      };
+    } else if (activeInjuryId === 'hipJointFai') {
+      pathSpec = {
+        vizMode: injuryVizMode,
+        kind: 'boneMarrowEdema',
+        grade: injuryGrade,
+        center: new THREE.Vector3(-0.02, 0.06, 0.16),
+        axisMed: medAxis,
+        axisAnt: antAxis,
+        radius: { rx: 0.24, rz: 0.20 },
+        sliceNormal: antAxis,
+        animTimeSec: state.animTimeSec || 0,
+        callout: {
+          title: '髋关节前上盂唇 / FAI 区',
+          sub: '需结合症状 + FADIR + 影像三要素确诊',
+          pathologyTagZh: '解剖病理 · 撞击靶区',
+          mriTagZh: 'MRI/MRA · 盂唇软骨评估',
+        },
+      };
+    }
+    rig.lastInjuryCallout = updatePathologyRig(layers.pathViz, pathSpec);
+  } else {
+    rig.lastInjuryCallout = updatePathologyRig(layers.pathViz, null);
   }
 
   // --- 7. Clinical & Multimodal Imaging Beacons ---

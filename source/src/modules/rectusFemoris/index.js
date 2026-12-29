@@ -35,6 +35,7 @@ import {
   renderRtsComparisonSvg,
   renderRtsTimelineSvg,
 } from './rfSvg.js';
+import { bindInjuryVizBarEvents, renderInjuryVizBarHtml } from '../../core/pathologyViz.js';
 import {
   RF_VISUAL_PRESETS as VISUAL_PRESETS,
   createRfRigPlugin,
@@ -916,6 +917,7 @@ function renderInjuryPanelHtml() {
   const rtsOverviewHtml = appState.showRtsOverview ? renderRtsComparisonSvg(inj.id, grade) : '';
 
   return `
+    ${renderInjuryVizBarHtml(viewer)}
     <div class="sec-card">
       <div class="sec-title rts-sec-title">
         <span>1. 选择损伤解剖部位与模式 (7 类)</span>
@@ -982,6 +984,7 @@ function renderInjuryPanelHtml() {
 }
 
 function bindInjuryPanelEvents() {
+  bindInjuryVizBarEvents(panelContentEl, viewer, () => renderRightPanel());
   panelContentEl.querySelectorAll('[data-injury-id]').forEach((btn) => {
     btn.addEventListener('click', () => {
       selectInjuryPattern(btn.dataset.injuryId, true);

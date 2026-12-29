@@ -19,6 +19,7 @@ import {
   tagAnatomy,
   updateTubeFromCurve,
 } from '../../core/math.js';
+import { buildPathologyRig, updatePathologyRig } from '../../core/pathologyViz.js';
 
 export const CALF_CAMERA_PRESETS = {
   obliquePosterior: { pos: [-4.3, -5.8, -6.2], target: [-0.02, -6.15, -0.22] },
@@ -222,14 +223,9 @@ export function buildCalfSystem(mats) {
   synergistGroup.add(tibPostMesh, fhlMesh, peronealsMesh);
   root.add(synergistGroup);
 
-  // 6. 4-Grade Injury Overlays
-  const injuryGroup = new THREE.Group();
-  injuryGroup.visible = false;
-  const injRing = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.036, 12, 26), mats.injuryTear.clone());
-  const injFluid = new THREE.Mesh(new THREE.SphereGeometry(0.20, 16, 12), mats.injuryDegloving.clone());
-  const injCore = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.72, 10), mats.injuryTear.clone());
-  injuryGroup.add(injRing, injFluid, injCore);
-  root.add(injuryGroup);
+  // 6. Dual-Mode 3D Pathology & MRI-STIR Visualization Rig (ZERO floating red rings!)
+  const pathViz = buildPathologyRig(mats);
+  root.add(pathViz.group);
 
   // 7. Clinical / Surgical Sequences (True 4-Strand Krackow Locking-Loop Repair + Epitendinous + Paratenon & Tennis Leg US)
   const clinicalGroup = new THREE.Group();
@@ -310,10 +306,7 @@ export function buildCalfSystem(mats) {
       tibPostMesh,
       fhlMesh,
       peronealsMesh,
-      injuryGroup,
-      injRing,
-      injFluid,
-      injCore,
+      pathViz,
       clinicalGroup,
       krackowProxMed,
       krackowProxLat,
@@ -360,6 +353,7 @@ export function updateCalfSystem(rig, anchors, state = {}) {
   const {
     activeInjuryId = null,
     injuryGrade = 2,
+    injuryVizMode = 'anatomy',
     clinicalActive = false,
     clinicalProcedure = 'achillesRepair',
     clinicalProgress = 0.25,
@@ -522,26 +516,173 @@ export function updateCalfSystem(rig, anchors, state = {}) {
   const pDistFace = ptAtArc(tricepsCurve, sDistStart, L_triceps);
   const pGapMid = pProxFace.clone().lerp(pDistFace, 0.5);
 
-  layers.injuryGroup.visible = Boolean(activeInjuryId) && !clinicalActive && !isRuptureInjury;
-  if (layers.injuryGroup.visible) {
-    const gScale = 0.72 + injuryGrade * 0.22;
-    let pInj = ptAtArc(mgCurve, s_mgEnd * 0.90, L_mgTot);
-    if (activeInjuryId === 'mgFreeAponeurosis') pInj = ptAtArc(tricepsCurve, Math.max(0.3, L_triceps - 1.32), L_triceps);
-    else if (activeInjuryId === 'soleusCentralTendon') pInj = ctTop.clone().lerp(ctBot, 0.45);
-    else if (activeInjuryId === 'soleusMedialLatApo') pInj = ptAtArc(laCurve, 0.45 * laCurve.getLength(), laCurve.getLength());
-    else if (activeInjuryId === 'soleusMyofascial') pInj = ptAtArc(solCurve, s_solEnd * 0.55, L_solTot).addScaledVector(postAxis, 0.16);
-    else if (activeInjuryId === 'plantarisRupture') pInj = plCurve.getPointAt(0.55);
-    else if (activeInjuryId === 'achillesMtjRupture') pInj = achWaistPt;
-
-    layers.injRing.position.copy(pInj);
-    layers.injRing.scale.setScalar(gScale);
-    layers.injRing.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), postAxis);
-    layers.injFluid.position.copy(pInj).addScaledVector(postAxis, 0.05);
-    layers.injFluid.scale.set(0.85 * gScale, (activeInjuryId === 'mgMyoaponeurotic' || activeInjuryId === 'mgFreeAponeurosis') ? 1.45 * gScale : 0.75 * gScale, 0.5 * gScale);
-    layers.injFluid.visible = injuryGrade >= 2;
-    layers.injCore.position.copy(pInj);
-    layers.injCore.scale.set(0.8 * gScale, activeInjuryId === 'soleusCentralTendon' ? 1.35 * gScale : 0.45, 0.8 * gScale);
-    layers.injCore.visible = activeInjuryId === 'soleusCentralTendon' || injuryGrade >= 3;
+  // --- 6b. Dual-Mode 3D Pathology & MRI-STIR Visualization (ZERO red torus rings!) ---
+  const showPathViz = Boolean(activeInjuryId) && !clinicalActive;
+  if (showPathViz && !isRuptureInjury) {
+    let pathSpec = null;
+    if (activeInjuryId === 'tennisLeg' || activeInjuryId === 'mgMyoaponeurotic') {
+      const tlStart = ptAtArc(mgCurve, s_mgEnd * 0.72, L_mgTot).addScaledVector(postAxis, 0.02);
+      const tlEnd = ptAtArc(mgCurve, s_mgEnd * 0.98, L_mgTot).addScaledVector(postAxis, 0.04);
+      pathSpec = {
+        vizMode: injuryVizMode,
+        kind: injuryGrade === 1 ? 'edema' : 'fluidCrescent',
+        grade: injuryGrade,
+        curve: mkCurve([tlStart, tlStart.clone().lerp(tlEnd, 0.5).addScaledVector(postAxis, 0.02), tlEnd]),
+        axisMed: medAxis,
+        axisAnt: postAxis,
+        radius: { rx: 0.16, rz: 0.085 },
+        animTimeSec,
+        callout: {
+          title: 'Tennis Leg · 腓肠肌内侧交界',
+          sub: `G${injuryGrade} · 腓-比交界弯月形积液/血肿`,
+          pathologyTagZh: '解剖病理 · 交界血肿',
+          mriTagZh: 'MRI STIR · GS 交界液池',
+        },
+      };
+    } else if (activeInjuryId === 'mgFreeAponeurosis') {
+      const faMid = ptAtArc(tricepsCurve, Math.max(0.3, L_triceps - 1.32), L_triceps);
+      pathSpec = {
+        vizMode: injuryVizMode,
+        kind: injuryGrade >= 3 ? 'intratendinous' : 'fluidCrescent',
+        grade: injuryGrade,
+        curve: mkCurve([faMid.clone().add(new THREE.Vector3(0, 0.24, 0)), faMid, faMid.clone().add(new THREE.Vector3(0, -0.24, 0))]),
+        axisMed: medAxis,
+        axisAnt: postAxis,
+        radius: { rx: 0.15, rz: 0.07 },
+        animTimeSec,
+        callout: {
+          title: '腓肠肌游离腱膜损伤',
+          sub: `G${injuryGrade} · Pedret 2020 腱膜裂隙`,
+          pathologyTagZh: '解剖病理 · 腱膜裂隙',
+          mriTagZh: 'MRI STIR · 腱膜高信号',
+        },
+      };
+    } else if (activeInjuryId === 'soleusCentralTendon') {
+      pathSpec = {
+        vizMode: injuryVizMode,
+        kind: 'intratendinous',
+        grade: injuryGrade,
+        curve: mkCurve([ctTop.clone().lerp(ctBot, 0.20), ctTop.clone().lerp(ctBot, 0.45), ctTop.clone().lerp(ctBot, 0.72)]),
+        axisMed: medAxis,
+        axisAnt: postAxis,
+        radius: { rx: 0.11, rz: 0.10 },
+        animTimeSec,
+        callout: {
+          title: '比目鱼肌中央腱 (CT) 损伤',
+          sub: `G${injuryGrade} · 腱内波浪松弛征 · 恢复期偏长`,
+          pathologyTagZh: '解剖病理 · 中央腱裂隙',
+          mriTagZh: 'MRI STIR · 中央腱高信号',
+        },
+      };
+    } else if (activeInjuryId === 'soleusMedialLatApo') {
+      pathSpec = {
+        vizMode: injuryVizMode,
+        kind: injuryGrade === 1 ? 'edema' : 'mtjTear',
+        grade: injuryGrade,
+        curve: mkCurve([ptAtArc(laCurve, 0.22 * laCurve.getLength(), laCurve.getLength()), ptAtArc(laCurve, 0.46 * laCurve.getLength(), laCurve.getLength()), ptAtArc(laCurve, 0.70 * laCurve.getLength(), laCurve.getLength())]),
+        axisMed: medAxis,
+        axisAnt: postAxis,
+        radius: { rx: 0.10, rz: 0.085 },
+        animTimeSec,
+        callout: {
+          title: '比目鱼肌内外腱膜损伤',
+          sub: `G${injuryGrade} · 外周腱膜羽毛状拉伤`,
+          pathologyTagZh: '解剖病理 · 腱膜拉伤',
+          mriTagZh: 'MRI STIR · 外周高信号',
+        },
+      };
+    } else if (activeInjuryId === 'soleusMyofascial') {
+      const sPt = ptAtArc(solCurve, s_solEnd * 0.55, L_solTot).addScaledVector(postAxis, 0.15);
+      pathSpec = {
+        vizMode: injuryVizMode,
+        kind: 'myofascial',
+        grade: injuryGrade,
+        curve: mkCurve([sPt.clone().add(new THREE.Vector3(0, 0.28, 0)), sPt, sPt.clone().add(new THREE.Vector3(0, -0.28, 0))]),
+        axisMed: medAxis,
+        axisAnt: postAxis,
+        radius: { rx: 0.15, rz: 0.06 },
+        animTimeSec,
+        callout: {
+          title: '比目鱼肌肌筋膜损伤',
+          sub: `G${injuryGrade} · 浅层薄带渗液`,
+          pathologyTagZh: '解剖病理 · 肌筋膜渗液',
+          mriTagZh: 'MRI STIR · 浅层渗液信号',
+        },
+      };
+    } else if (activeInjuryId === 'plantarisRupture') {
+      pathSpec = {
+        vizMode: injuryVizMode,
+        kind: 'avulsion',
+        grade: injuryGrade,
+        curve: mkCurve([plCurve.getPointAt(0.42), plCurve.getPointAt(0.55), plCurve.getPointAt(0.68)]),
+        gapCenter: plCurve.getPointAt(0.55),
+        proxFace: plCurve.getPointAt(0.46),
+        distFace: plCurve.getPointAt(0.64),
+        gapLen: 0.22,
+        axisMed: medAxis,
+        axisAnt: postAxis,
+        radius: { rx: 0.065, rz: 0.065 },
+        animTimeSec,
+        callout: {
+          title: '跖肌腱 (Plantaris) 断裂',
+          sub: `G${injuryGrade} · 跟腱内侧细腱断离渗液`,
+          pathologyTagZh: '解剖病理 · 肌腱断裂',
+          mriTagZh: 'MRI STIR · 内侧液带',
+        },
+      };
+    } else if (activeInjuryId === 'achillesMtjRupture') {
+      // G1–G2: realistic midportion Achilles fusiform tendinopathy (NEVER a fake tear ring!)
+      const achTendCurve = mkCurve([
+        ptAtArc(tricepsCurve, Math.max(0.2, L_triceps - 0.90), L_triceps),
+        achWaistPt,
+        ptAtArc(tricepsCurve, Math.max(0.3, L_triceps - 0.24), L_triceps),
+      ]);
+      pathSpec = {
+        vizMode: injuryVizMode,
+        kind: 'tendinopathy',
+        grade: injuryGrade,
+        curve: achTendCurve,
+        axisMed: medAxis,
+        axisAnt: postAxis,
+        radius: { rx: 0.125, rz: 0.11 },
+        animTimeSec,
+        callout: {
+          title: '跟腱中段肌腱病 / 退变',
+          sub: `G${injuryGrade} · 乏血供腰部梭形增粗 (2–6 cm)`,
+          pathologyTagZh: '解剖病理 · 梭形增粗',
+          mriTagZh: 'MRI STIR · 腱内弥散高信号',
+        },
+      };
+    }
+    rig.lastInjuryCallout = updatePathologyRig(layers.pathViz, pathSpec);
+  } else if (isRuptureInjury) {
+    // Keep true 3D split stumps + mop-end tufts + gap hematoma, and display MRI slice/callout cleanly!
+    const isMri = injuryVizMode === 'mri';
+    layers.ruptureHematoma.material.color.setHex(isMri ? 0x38bdf8 : 0x7f1d1d);
+    layers.ruptureHematoma.material.emissive.setHex(isMri ? 0x0ea5e9 : 0x450a0a);
+    layers.ruptureHematoma.material.emissiveIntensity = isMri ? 0.85 : 0.25;
+    layers.pathViz.group.visible = isMri;
+    layers.pathViz.parts.mriSliceGroup.visible = isMri;
+    ['edemaCloudMesh', 'tearCleftMesh', 'wavyTendonMesh', 'fluidCrescentMesh', 'thickenedTendonMesh', 'bmeBlobMesh', 'wallBulgeMesh'].forEach((k) => {
+      layers.pathViz.parts[k].visible = false;
+    });
+    layers.pathViz.parts.frayedTufts.forEach((t) => { t.visible = false; });
+    if (isMri) {
+      layers.pathViz.parts.mriSliceGroup.position.copy(pGapMid);
+      layers.pathViz.parts.mriSliceGroup.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 1, 0));
+      layers.pathViz.parts.mriSliceGroup.scale.setScalar(1.05);
+    }
+    rig.lastInjuryCallout = {
+      visible: true,
+      worldPos: pGapMid.clone(),
+      modeTag: isMri ? 'MRI STIR · 断端积液裂隙' : '解剖病理 · 真实完全断离',
+      title: injuryGrade === 4 ? '跟腱完全断裂 (G4)' : '跟腱大部分/近全断裂 (G3)',
+      sub: `双断端毛糙回缩 · 间隙 ~${Math.round(ruptureGap * 100)} mm`,
+      accent: isMri ? '#38bdf8' : '#f43f5e',
+      isMri,
+    };
+  } else {
+    rig.lastInjuryCallout = updatePathologyRig(layers.pathViz, null);
   }
 
   // --- 7. Clinical / Surgical Animations (True 4-Strand Krackow Locking-Loop Repair + Paratenon) ---
